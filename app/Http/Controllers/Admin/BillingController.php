@@ -10,9 +10,14 @@ use App\Models\Party;
 use App\Models\StoreIssueLog;
 use App\Models\StoreItem;
 use App\Models\SubcontractOrder;
+use App\Support\DocumentNumber;
 use App\Support\PlanCatalog;
+use App\Support\StoreItemCode;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -99,12 +104,17 @@ class BillingController extends Controller
             ->paginate($perPage, ['*'], 'exp_page')
             ->withQueryString();
 
-        $lowStockItems = StoreItem::query()
+        $storeFactoryId = $factoryCode !== 'all' ? (int) Factory::where('code', $factoryCode)->value('id') : null;
+        $inStore = fn (Builder $q): Builder => $q->when($storeFactoryId !== null, fn (Builder $sub) => $sub->where('factory_id', $storeFactoryId));
+
+        $lowStockItems = $inStore(StoreItem::query())
+            ->with('factory:id,code,name')
             ->whereColumn('stock_qty', '<=', 'min_qty')
             ->orderBy('stock_qty')
             ->get();
 
-        $storeItems = StoreItem::query()
+        $storeItems = $inStore(StoreItem::query())
+            ->with('factory:id,code,name')
             ->when($stockFilter === 'low', function ($q): void {
                 $q->whereColumn('stock_qty', '<=', 'min_qty');
             })
@@ -115,14 +125,11 @@ class BillingController extends Controller
                         ->orWhere('category', 'like', "%{$search}%");
                 });
             })
+            ->orderBy('factory_id')
             ->orderBy('id')
             ->get();
 
-        $storeIssueLogs = StoreIssueLog::query()
-            ->with('item:id,item_code,name,unit')
-            ->latest('id')
-            ->limit(30)
-            ->get();
+        $storeIssueLogs = $this->withItemNames($inStore(StoreIssueLog::query())->latest('id')->limit(30)->get());
 
         return Inertia::render('Admin/Billing/Index', [
             'tab' => $tab,
@@ -140,8 +147,8 @@ class BillingController extends Controller
                 'pending_tk' => round($pendingTk, 2),
                 'expenses_tk' => (float) FactoryExpense::sum('amount_tk'),
                 'low_stock_count' => $lowStockItems->count(),
-                'total_store_items' => StoreItem::count(),
-                'issue_logs_count' => StoreIssueLog::count(),
+                'total_store_items' => $inStore(StoreItem::query())->count(),
+                'issue_logs_count' => $inStore(StoreIssueLog::query())->count(),
             ],
             'factories' => Factory::orderBy('name')->get(['id', 'code', 'name']),
             'parties' => Party::orderBy('name')->get(['id', 'factory_id', 'code', 'name', 'type']),
@@ -164,26 +171,16 @@ class BillingController extends Controller
             'party_code' => ['required', 'string', 'max:40'],
             'bill_date' => ['required', 'date'],
             'jv_no' => ['nullable', 'string', 'max:40'],
-            'order_no' => ['required', 'string', 'max:100'],
+            'order_no' => ['required', 'string', 'max:100', $this->orderBelongsToLedger($request)],
             'fabrication' => ['required', 'string', 'max:255'],
             'qty_kg' => ['required', 'numeric', 'min:0.1'],
             'rate_tk' => ['required', 'numeric', 'min:0'],
         ]);
 
-        $count = Bill::count() + 1;
-        $billNo = trim((string) ($validated['bill_no'] ?? ''));
-        if ($billNo === '') {
-            $billNo = 'BL-'.now()->format('ym').'-'.str_pad((string) $count, 3, '0', STR_PAD_LEFT);
-            while (Bill::where('bill_no', $billNo)->exists()) {
-                $count++;
-                $billNo = 'BL-'.now()->format('ym').'-'.str_pad((string) $count, 3, '0', STR_PAD_LEFT);
-            }
-        }
-
-        $jvNo = trim((string) ($validated['jv_no'] ?? ''));
-        if ($jvNo === '') {
-            $jvNo = 'JV-'.str_pad((string) ($count + 926), 4, '0', STR_PAD_LEFT);
-        }
+        $billNo = trim((string) ($validated['bill_no'] ?? ''))
+            ?: DocumentNumber::next(Bill::class, 'bill_no', 'BL-'.now()->format('ym').'-', 3);
+        $jvNo = trim((string) ($validated['jv_no'] ?? ''))
+            ?: DocumentNumber::next(Bill::class, 'jv_no', 'JV-', 4, 926);
 
         Bill::create([
             'bill_no' => $billNo,
@@ -321,59 +318,45 @@ class BillingController extends Controller
 
     public function storeItem(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'item_code' => ['nullable', 'string', 'max:20', Rule::unique('store_items', 'item_code')],
-            'name' => ['required', 'string', 'max:255'],
-            'category' => ['required', 'string', 'max:60'],
-            'unit' => ['required', 'string', 'max:20'],
-            'stock_qty' => ['required', 'integer', 'min:0'],
-            'min_qty' => ['required', 'integer', 'min:0'],
-            'unit_price' => ['required', 'numeric', 'min:0'],
-            'rfq_sent' => ['boolean'],
-        ]);
+        $validated = $this->validateItem($request);
+        $factoryId = (int) $validated['factory_id'];
+        $category = trim($validated['category']);
 
-        $code = trim((string) ($validated['item_code'] ?? ''));
-        if ($code === '') {
-            $seq = StoreItem::count() + 1;
-            $code = 'ST-'.str_pad((string) $seq, 2, '0', STR_PAD_LEFT);
-            while (StoreItem::where('item_code', $code)->exists()) {
-                $seq++;
-                $code = 'ST-'.str_pad((string) $seq, 2, '0', STR_PAD_LEFT);
-            }
-        }
+        $item = DB::transaction(function () use ($request, $validated, $factoryId, $category): StoreItem {
+            Factory::whereKey($factoryId)->lockForUpdate()->first();
 
-        StoreItem::create([
-            'item_code' => $code,
-            'name' => trim($validated['name']),
-            'category' => trim($validated['category']),
-            'unit' => trim($validated['unit']),
-            'stock_qty' => $validated['stock_qty'],
-            'min_qty' => $validated['min_qty'],
-            'unit_price' => $validated['unit_price'],
-            'rfq_sent' => $request->boolean('rfq_sent'),
-        ]);
+            return StoreItem::create([
+                'factory_id' => $factoryId,
+                'item_code' => trim((string) ($validated['item_code'] ?? '')) ?: StoreItemCode::next($factoryId, $category),
+                'name' => trim($validated['name']),
+                'category' => $category,
+                'unit' => trim($validated['unit']),
+                'stock_qty' => $validated['stock_qty'],
+                'min_qty' => $validated['min_qty'],
+                'unit_price' => $validated['unit_price'],
+                'rfq_sent' => $request->boolean('rfq_sent'),
+            ]);
+        });
 
-        return back()->with('success', "Store item {$code} added.");
+        return back()->with('success', "Store item {$item->item_code} added.");
     }
 
     public function updateItem(Request $request, int $id): RedirectResponse
     {
         $item = StoreItem::findOrFail($id);
+        $validated = $this->validateItem($request, $item);
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'category' => ['required', 'string', 'max:60'],
-            'unit' => ['required', 'string', 'max:20'],
-            'stock_qty' => ['required', 'integer', 'min:0'],
-            'min_qty' => ['required', 'integer', 'min:0'],
-            'unit_price' => ['required', 'numeric', 'min:0'],
-            'rfq_sent' => ['boolean'],
-        ]);
+        DB::transaction(function () use ($request, $item, $validated): void {
+            // The issue history follows the item when it is assigned to a factory.
+            if ((int) $validated['factory_id'] !== (int) $item->factory_id) {
+                $item->issueLogs()->update(['factory_id' => $validated['factory_id']]);
+            }
 
-        $item->update([
-            ...$validated,
-            'rfq_sent' => $request->boolean('rfq_sent'),
-        ]);
+            $item->update([
+                ...$validated,
+                'rfq_sent' => $request->boolean('rfq_sent'),
+            ]);
+        });
 
         return back()->with('success', "Store item {$item->item_code} updated.");
     }
@@ -408,6 +391,7 @@ class BillingController extends Controller
             if ($validated['type'] === 'out') {
                 $item->decrement('stock_qty', $qty);
                 StoreIssueLog::create([
+                    'factory_id' => $item->factory_id,
                     'item_code' => $item->item_code,
                     'date_label' => now()->format('d M'),
                     'machine_code' => ! empty($validated['machine_code']) ? trim($validated['machine_code']) : 'সব মেশিন',
@@ -432,5 +416,79 @@ class BillingController extends Controller
         $item->delete();
 
         return back()->with('success', "Store item {$code} deleted.");
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateItem(Request $request, ?StoreItem $item = null): array
+    {
+        $rules = [
+            'factory_id' => ['required', 'integer', 'exists:factories,id'],
+            'name' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'max:60'],
+            'unit' => ['required', 'string', 'max:20'],
+            'stock_qty' => ['required', 'integer', 'min:0'],
+            'min_qty' => ['required', 'integer', 'min:0'],
+            'unit_price' => ['required', 'numeric', 'min:0'],
+            'rfq_sent' => ['boolean'],
+        ];
+
+        if (! $item) {
+            $rules['item_code'] = [
+                'nullable',
+                'string',
+                'max:20',
+                Rule::unique('store_items', 'item_code')->where('factory_id', $request->integer('factory_id')),
+            ];
+        } else {
+            $rules['factory_id'][] = function (string $attribute, mixed $value, Closure $fail) use ($item): void {
+                $taken = StoreItem::where('factory_id', (int) $value)
+                    ->where('item_code', $item->item_code)
+                    ->whereKeyNot($item->id)
+                    ->exists();
+
+                if ($taken) {
+                    $fail("That factory already has a store item with code {$item->item_code}.");
+                }
+            };
+        }
+
+        return $request->validate($rules);
+    }
+
+    /**
+     * An order that exists must be billed under its own factory and party.
+     */
+    private function orderBelongsToLedger(Request $request): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($request): void {
+            $order = SubcontractOrder::with('factory:id,code')->where('order_no', trim((string) $value))->first();
+
+            if (! $order) {
+                return;
+            }
+
+            if ($order->factory?->code !== $request->input('factory_code')) {
+                $fail("Order {$order->order_no} belongs to another factory.");
+            } elseif ($order->party_code !== trim((string) $request->input('party_code'))) {
+                $fail("Order {$order->order_no} belongs to party {$order->party_code}.");
+            }
+        };
+    }
+
+    /**
+     * @param  Collection<int, StoreIssueLog>  $logs
+     * @return Collection<int, StoreIssueLog>
+     */
+    private function withItemNames(Collection $logs): Collection
+    {
+        $items = StoreItem::whereIn('item_code', $logs->pluck('item_code')->unique())
+            ->get(['factory_id', 'item_code', 'name'])
+            ->keyBy(fn (StoreItem $item): string => "{$item->factory_id}|{$item->item_code}");
+
+        return $logs->each(function (StoreIssueLog $log) use ($items): void {
+            $log->setAttribute('item_name', $items->get("{$log->factory_id}|{$log->item_code}")?->name);
+        });
     }
 }

@@ -9,6 +9,7 @@ use App\Models\Factory;
 use App\Models\Production;
 use App\Models\QcInspection;
 use App\Models\SubcontractOrder;
+use App\Support\DocumentNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -272,15 +273,17 @@ class FloorErpController extends Controller
             return back()->with('error', 'Please enter at least one roll number for the challan.');
         }
 
-        $challanNo = trim((string) ($validated['challan_no'] ?? ''));
-        if ($challanNo === '') {
-            $challanNo = $this->nextChallanNo();
+        if (! $order->factory) {
+            return back()->with('error', "Order {$order->order_no} has no factory, so a challan cannot be issued.");
         }
+
+        $challanNo = trim((string) ($validated['challan_no'] ?? ''))
+            ?: DocumentNumber::next(DeliveryChallan::class, 'challan_no', 'DC-', 4, 872);
 
         DB::transaction(function () use ($validated, $order, $rolls, $challanNo, $request): void {
             DeliveryChallan::create([
                 'challan_no' => $challanNo,
-                'factory_code' => $order->factory?->code ?? 'f1',
+                'factory_code' => $order->factory->code,
                 'party_code' => $order->party_code,
                 'order_no' => $order->order_no,
                 'date_label' => ! empty($validated['date_label']) ? $validated['date_label'] : now()->format('d M'),
@@ -340,22 +343,5 @@ class FloorErpController extends Controller
         });
 
         return back()->with('success', "Delivery challan {$challanNo} deleted.");
-    }
-
-    private function nextChallanNo(): string
-    {
-        $maxSeq = DeliveryChallan::query()
-            ->pluck('challan_no')
-            ->map(function (string $code): int {
-                return preg_match('/(?:DC-)?(\d+)/', $code, $m) ? (int) $m[1] : 0;
-            })
-            ->max() ?? 872;
-
-        $candidate = max(872, $maxSeq) + 1;
-        while (DeliveryChallan::where('challan_no', 'DC-'.str_pad((string) $candidate, 4, '0', STR_PAD_LEFT))->exists()) {
-            $candidate++;
-        }
-
-        return 'DC-'.str_pad((string) $candidate, 4, '0', STR_PAD_LEFT);
     }
 }

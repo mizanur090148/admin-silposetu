@@ -21,6 +21,7 @@ interface VendorPartyRow {
     is_active: boolean;
     subcontract_orders_count?: number;
     factory?: FactoryRef | null;
+    vendor_logins?: { id: number; name: string; phone: string }[];
 }
 
 interface VendorUserRow {
@@ -36,6 +37,7 @@ interface VendorUserRow {
     is_vendor_rep: boolean;
     is_active: boolean;
     factory?: FactoryRef | null;
+    linked_parties?: { id: number; code: string; name: string; factory_code: string | null }[];
 }
 
 interface Props {
@@ -399,6 +401,11 @@ export default function Index({ vendors, vendorParties = [], vendorUsers = [], e
                                         <td className="py-3 px-4 max-w-[240px]">
                                             <p>{p.contact_person || '—'}</p>
                                             <p className="text-[11px] text-slate-500">{p.phone || '—'}</p>
+                                            <p className={`text-[11px] font-semibold ${p.vendor_logins?.length ? 'text-emerald-600' : 'text-slate-400'}`}>
+                                                {p.vendor_logins?.length
+                                                    ? `Vendor login: ${p.vendor_logins.map((u) => u.name).join(', ')}`
+                                                    : 'No vendor login linked'}
+                                            </p>
                                             {p.address && <p className="text-[11px] text-slate-400 truncate">{p.address}</p>}
                                         </td>
                                         <td className="py-3 px-4">
@@ -489,6 +496,14 @@ export default function Index({ vendors, vendorParties = [], vendorUsers = [], e
                                         <td className="py-3 px-4">
                                             <p className="font-semibold">{u.organization_name || '—'}</p>
                                             <p className="text-[11px] text-slate-500">{u.designation || u.role}</p>
+                                            <p
+                                                className={`text-[11px] font-semibold ${u.linked_parties?.length ? 'text-emerald-600' : 'text-slate-400'}`}
+                                                title={u.linked_parties?.map((p) => `${p.factory_code}: ${p.name}`).join('\n')}
+                                            >
+                                                {u.linked_parties?.length
+                                                    ? `Sees ${u.linked_parties.length} factory ledger(s) by phone`
+                                                    : 'No factory ledger matches this phone'}
+                                            </p>
                                         </td>
                                         <td className="py-3 px-4">
                                             {u.factory ? (

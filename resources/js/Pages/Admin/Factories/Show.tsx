@@ -23,6 +23,7 @@ import {
     SubcontractOrderSummary,
 } from '@/types';
 import { ROLE_META, getOrderStatusMeta, getTrialStatus, parseMachineStatus } from '@/utils/labels';
+import { EMPLOYEE_TYPES, optionLabel } from '@/utils/workforce';
 
 interface PartySummaryRow {
     id: number;
@@ -41,7 +42,9 @@ interface EmployeeSummaryRow {
     designation: string | null;
     shift: string;
     machine_assigned: string | null;
+    id_no: string | null;
     daily_wage: string | number;
+    basic_salary: string | number;
     status: string;
 }
 
@@ -588,10 +591,14 @@ export default function Show({ factory, erpOverview }: Props) {
                                             <div>
                                                 <p className="font-semibold text-slate-900 dark:text-white truncate max-w-[130px]">{emp.name}</p>
                                                 <p className="text-[11px] text-slate-500">
-                                                    {emp.employee_type} · Shift {emp.shift} {emp.machine_assigned ? `(${emp.machine_assigned})` : ''}
+                                                    {emp.id_no ? `${emp.id_no} · ` : ''}{optionLabel(EMPLOYEE_TYPES, emp.employee_type)} · Shift {emp.shift} {emp.machine_assigned ? `(${emp.machine_assigned})` : ''}
                                                 </p>
                                             </div>
-                                            <span className="text-[11px] font-semibold">৳{Number(emp.daily_wage)}</span>
+                                            <span className="text-[11px] font-semibold">
+                                                {Number(emp.basic_salary) > 0
+                                                    ? `৳${Number(emp.basic_salary).toLocaleString()}/mo`
+                                                    : `৳${Number(emp.daily_wage).toLocaleString()}/day`}
+                                            </span>
                                         </div>
                                     ))
                                 )}

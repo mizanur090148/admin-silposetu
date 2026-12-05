@@ -140,8 +140,8 @@ export const JOB_CATEGORY_LABELS: Record<string, string> = {
     mer: 'Merchandiser',
 };
 
-export function parseMachineStatus(status: string): { key: 'idle' | 'run' | 'down'; label: string; badgeClass: string } {
-    if (status === 'idle') {
+export function parseMachineStatus(status: string): { key: 'idle' | 'wait' | 'run' | 'down'; label: string; badgeClass: string } {
+    if (status === 'idle' || status === 'free') {
         return {
             key: 'idle',
             label: 'Idle (Free)',
@@ -149,7 +149,15 @@ export function parseMachineStatus(status: string): { key: 'idle' | 'run' | 'dow
         };
     }
 
-    if (status === 'down') {
+    if (status === 'wait') {
+        return {
+            key: 'wait',
+            label: 'Reserved',
+            badgeClass: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+        };
+    }
+
+    if (status === 'down' || status === 'maint') {
         return {
             key: 'down',
             label: 'Down / Maint.',
@@ -159,7 +167,7 @@ export function parseMachineStatus(status: string): { key: 'idle' | 'run' | 'dow
 
     return {
         key: 'run',
-        label: status.startsWith('run:') ? `Running (${status.slice(4)})` : status,
+        label: status.startsWith('run:') ? `Running (${status.slice(4)})` : status === 'run' ? 'Running' : status,
         badgeClass: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
     };
 }

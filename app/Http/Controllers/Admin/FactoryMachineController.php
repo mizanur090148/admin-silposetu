@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Factory;
 use App\Models\FactoryMachine;
+use App\Support\MachineCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -48,6 +50,8 @@ class FactoryMachineController extends Controller
             ->when($statusType !== 'all', function ($q) use ($statusType): void {
                 if ($statusType === 'run') {
                     $q->where('status', 'like', 'run%');
+                } elseif ($statusType === 'down') {
+                    $q->whereIn('status', ['down', 'maint']);
                 } else {
                     $q->where('status', $statusType);
                 }
@@ -62,7 +66,8 @@ class FactoryMachineController extends Controller
             'total' => FactoryMachine::count(),
             'idle' => FactoryMachine::where('status', 'idle')->count(),
             'running' => FactoryMachine::where('status', 'like', 'run%')->count(),
-            'down' => FactoryMachine::where('status', 'down')->count(),
+            'waiting' => FactoryMachine::where('status', 'wait')->count(),
+            'down' => FactoryMachine::whereIn('status', ['down', 'maint'])->count(),
             'broadcast_free' => FactoryMachine::where('broadcast_free', true)->count(),
             'total_capacity_kg' => (int) FactoryMachine::sum('daily_capacity_kg'),
         ];
@@ -84,94 +89,92 @@ class FactoryMachineController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $validated = $this->validateMachine($request);
+        $factoryId = (int) $validated['factory_id'];
+
+        $machine = DB::transaction(function () use ($request, $validated, $factoryId): FactoryMachine {
+            $factory = Factory::whereKey($factoryId)->lockForUpdate()->firstOrFail();
+
+            $machine = FactoryMachine::create([
+                'factory_id' => $factoryId,
+                'code' => $validated['code'] ?? MachineCatalog::nextCode($factoryId, MachineCatalog::defaultPrefix($validated['knit_type'])),
+                ...$this->attributes($request, $validated),
+            ]);
+
+            $factory->syncMachineCount();
+
+            return $machine;
+        });
+
+        return back()->with('success', "Machine \"{$machine->code}\" added successfully.");
+    }
+
+    public function bulkStore(Request $request): RedirectResponse
+    {
         $validated = $request->validate([
             'factory_id' => ['required', 'integer', 'exists:factories,id'],
-            'code' => [
-                'required',
-                'string',
-                'max:20',
-                Rule::unique('factory_machines', 'code')->where('factory_id', $request->integer('factory_id')),
-            ],
+            'count' => ['required', 'integer', 'min:1', 'max:50'],
+            'prefix' => ['nullable', 'string', 'max:6', 'regex:/^[A-Za-z0-9]+$/'],
             'knit_type' => ['required', 'string', Rule::in(['c', 'f'])],
-            'dia' => ['nullable', 'integer', 'min:1', 'max:120'],
-            'gauge' => ['required', 'integer', 'min:1', 'max:60'],
-            'spec_label' => ['nullable', 'string', 'max:40'],
-            'brand' => ['nullable', 'string', 'max:255'],
-            'status' => ['required', 'string', 'max:50'],
-            'current_order_no' => ['nullable', 'string', 'max:50'],
+            'dia' => ['nullable', 'integer', 'min:4', 'max:120'],
+            'gauge' => ['nullable', 'integer', 'min:3', 'max:60'],
+            'brand' => ['nullable', 'string', 'max:100'],
             'broadcast_free' => ['boolean'],
             'free_from' => ['nullable', 'date'],
-            'daily_capacity_kg' => ['required', 'integer', 'min:1'],
-            'rate_label' => ['nullable', 'string', 'max:255'],
+            'daily_capacity_kg' => ['nullable', 'integer', 'min:5', 'max:2000'],
+            'rate_label' => ['nullable', 'string', 'max:60'],
             'supported_fabrics' => ['nullable', 'string', 'max:500'],
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        FactoryMachine::create([
-            'factory_id' => $validated['factory_id'],
-            'code' => trim($validated['code']),
-            'knit_type' => $validated['knit_type'],
-            'dia' => $validated['dia'] ?? null,
-            'gauge' => $validated['gauge'],
-            'spec_label' => $this->resolveSpecLabel($validated['knit_type'], $validated['dia'] ?? null, (int) $validated['gauge'], $validated['spec_label'] ?? null),
-            'brand' => $validated['brand'] ?? null,
-            'status' => trim($validated['status']),
-            'current_order_no' => $validated['current_order_no'] ?? null,
-            'broadcast_free' => $request->boolean('broadcast_free'),
-            'free_from' => $validated['free_from'] ?? null,
-            'daily_capacity_kg' => $validated['daily_capacity_kg'],
-            'rate_label' => $validated['rate_label'] ?? null,
-            'supported_fabrics_json' => $this->parseFabrics($validated['supported_fabrics'] ?? null),
-            'note' => $validated['note'] ?? null,
+        $factoryId = (int) $validated['factory_id'];
+        $knitType = $validated['knit_type'];
+        $prefix = $validated['prefix'] ?? MachineCatalog::defaultPrefix($knitType);
+        $dia = $validated['dia'] ?? ($knitType === 'c' ? MachineCatalog::CIRCULAR_DEFAULT_DIA : null);
+        $attributes = $this->attributes($request, [
+            ...$validated,
+            'dia' => $dia,
+            'gauge' => $validated['gauge'] ?? MachineCatalog::defaultGauge($knitType),
+            'daily_capacity_kg' => $validated['daily_capacity_kg'] ?? MachineCatalog::defaultCapacityKg($knitType),
+            'status' => 'idle',
+            'free_from' => $request->boolean('broadcast_free') ? ($validated['free_from'] ?? null) : null,
         ]);
 
-        return back()->with('success', "Machine \"{$validated['code']}\" added successfully.");
+        DB::transaction(function () use ($factoryId, $prefix, $attributes, $validated): void {
+            $factory = Factory::whereKey($factoryId)->lockForUpdate()->firstOrFail();
+
+            for ($i = 0; $i < (int) $validated['count']; $i++) {
+                FactoryMachine::create([
+                    'factory_id' => $factoryId,
+                    'code' => MachineCatalog::nextCode($factoryId, $prefix),
+                    ...$attributes,
+                ]);
+            }
+
+            $factory->syncMachineCount();
+        });
+
+        return back()->with('success', "{$validated['count']} machines ({$attributes['spec_label']}) added successfully.");
     }
 
     public function update(Request $request, int $id): RedirectResponse
     {
         $machine = FactoryMachine::findOrFail($id);
+        $validated = $this->validateMachine($request, $machine);
+        $previousFactoryId = (int) $machine->factory_id;
 
-        $validated = $request->validate([
-            'factory_id' => ['required', 'integer', 'exists:factories,id'],
-            'code' => [
-                'required',
-                'string',
-                'max:20',
-                Rule::unique('factory_machines', 'code')->where('factory_id', $request->integer('factory_id'))->ignore($machine->id),
-            ],
-            'knit_type' => ['required', 'string', Rule::in(['c', 'f'])],
-            'dia' => ['nullable', 'integer', 'min:1', 'max:120'],
-            'gauge' => ['required', 'integer', 'min:1', 'max:60'],
-            'spec_label' => ['nullable', 'string', 'max:40'],
-            'brand' => ['nullable', 'string', 'max:255'],
-            'status' => ['required', 'string', 'max:50'],
-            'current_order_no' => ['nullable', 'string', 'max:50'],
-            'broadcast_free' => ['boolean'],
-            'free_from' => ['nullable', 'date'],
-            'daily_capacity_kg' => ['required', 'integer', 'min:1'],
-            'rate_label' => ['nullable', 'string', 'max:255'],
-            'supported_fabrics' => ['nullable', 'string', 'max:500'],
-            'note' => ['nullable', 'string', 'max:255'],
-        ]);
+        DB::transaction(function () use ($request, $machine, $validated, $previousFactoryId): void {
+            $machine->update([
+                'factory_id' => $validated['factory_id'],
+                'code' => $validated['code'] ?? $machine->code,
+                ...$this->attributes($request, $validated),
+            ]);
 
-        $machine->update([
-            'factory_id' => $validated['factory_id'],
-            'code' => trim($validated['code']),
-            'knit_type' => $validated['knit_type'],
-            'dia' => $validated['dia'] ?? null,
-            'gauge' => $validated['gauge'],
-            'spec_label' => $this->resolveSpecLabel($validated['knit_type'], $validated['dia'] ?? null, (int) $validated['gauge'], $validated['spec_label'] ?? null),
-            'brand' => $validated['brand'] ?? null,
-            'status' => trim($validated['status']),
-            'current_order_no' => $validated['current_order_no'] ?? null,
-            'broadcast_free' => $request->boolean('broadcast_free'),
-            'free_from' => $validated['free_from'] ?? null,
-            'daily_capacity_kg' => $validated['daily_capacity_kg'],
-            'rate_label' => $validated['rate_label'] ?? null,
-            'supported_fabrics_json' => $this->parseFabrics($validated['supported_fabrics'] ?? null),
-            'note' => $validated['note'] ?? null,
-        ]);
+            if ($previousFactoryId !== (int) $machine->factory_id) {
+                Factory::find($previousFactoryId)?->syncMachineCount();
+                Factory::find($machine->factory_id)?->syncMachineCount();
+            }
+        });
 
         return back()->with('success', "Machine \"{$machine->code}\" updated successfully.");
     }
@@ -179,7 +182,11 @@ class FactoryMachineController extends Controller
     public function toggleBroadcast(int $id): RedirectResponse
     {
         $machine = FactoryMachine::findOrFail($id);
-        $machine->update(['broadcast_free' => ! $machine->broadcast_free]);
+        $broadcast = ! $machine->broadcast_free;
+        $machine->update([
+            'broadcast_free' => $broadcast,
+            'free_from' => $broadcast ? ($machine->free_from ?? now()->toDateString()) : $machine->free_from,
+        ]);
 
         $state = $machine->broadcast_free ? 'broadcast as free' : 'removed from free broadcast';
 
@@ -190,7 +197,12 @@ class FactoryMachineController extends Controller
     {
         $machine = FactoryMachine::findOrFail($id);
         $code = $machine->code;
-        $machine->delete();
+
+        DB::transaction(function () use ($machine): void {
+            $factory = Factory::find($machine->factory_id);
+            $machine->delete();
+            $factory?->syncMachineCount();
+        });
 
         return back()->with('success', "Machine \"{$code}\" deleted.");
     }
@@ -233,6 +245,7 @@ class FactoryMachineController extends Controller
         $failed = 0;
         $errors = [];
         $line = 1;
+        $createdIn = [];
 
         while (($row = fgetcsv($handle)) !== false) {
             $line++;
@@ -246,7 +259,7 @@ class FactoryMachineController extends Controller
             }
 
             $factoryCode = $assoc['factory_code'] ?? '';
-            $machineCode = $assoc['code'] ?? '';
+            $machineCode = strtoupper($assoc['code'] ?? '');
             $factoryId = $factoriesByCode[$factoryCode] ?? null;
 
             if (! $factoryId || $machineCode === '') {
@@ -259,7 +272,9 @@ class FactoryMachineController extends Controller
             try {
                 $knitType = in_array($assoc['knit_type'] ?? 'c', ['c', 'f'], true) ? $assoc['knit_type'] : 'c';
                 $dia = ($assoc['dia'] ?? '') !== '' ? (int) $assoc['dia'] : null;
-                $gauge = max(1, (int) (($assoc['gauge'] ?? '') !== '' ? $assoc['gauge'] : 24));
+                $gauge = max(1, (int) (($assoc['gauge'] ?? '') !== '' ? $assoc['gauge'] : MachineCatalog::defaultGauge($knitType)));
+                $status = ($assoc['status'] ?? '') !== '' ? $assoc['status'] : 'idle';
+                $broadcast = ($assoc['broadcast_free'] ?? '0') === '1' || $status === 'free';
                 $fabrics = str_replace('|', ',', $assoc['supported_fabrics'] ?? '');
 
                 $machine = FactoryMachine::updateOrCreate(
@@ -268,18 +283,23 @@ class FactoryMachineController extends Controller
                         'knit_type' => $knitType,
                         'dia' => $dia,
                         'gauge' => $gauge,
-                        'spec_label' => $this->resolveSpecLabel($knitType, $dia, $gauge, $assoc['spec_label'] ?? null),
+                        'spec_label' => MachineCatalog::specLabel($knitType, $dia, $gauge, $assoc['spec_label'] ?? null),
                         'brand' => ($assoc['brand'] ?? '') !== '' ? $assoc['brand'] : null,
-                        'status' => ($assoc['status'] ?? '') !== '' ? $assoc['status'] : 'idle',
-                        'daily_capacity_kg' => max(1, (int) (($assoc['daily_capacity_kg'] ?? '') !== '' ? $assoc['daily_capacity_kg'] : 190)),
+                        'status' => $status === 'free' ? 'idle' : $status,
+                        'daily_capacity_kg' => max(1, (int) (($assoc['daily_capacity_kg'] ?? '') !== '' ? $assoc['daily_capacity_kg'] : MachineCatalog::defaultCapacityKg($knitType))),
                         'rate_label' => ($assoc['rate_label'] ?? '') !== '' ? $assoc['rate_label'] : null,
                         'supported_fabrics_json' => $this->parseFabrics($fabrics),
-                        'broadcast_free' => ($assoc['broadcast_free'] ?? '0') === '1',
+                        'broadcast_free' => $broadcast,
                     ]
                 );
 
+                if ($broadcast && ! $machine->free_from) {
+                    $machine->update(['free_from' => now()->toDateString()]);
+                }
+
                 if ($machine->wasRecentlyCreated) {
                     $created++;
+                    $createdIn[$factoryId] = true;
                 } else {
                     $updated++;
                 }
@@ -291,6 +311,8 @@ class FactoryMachineController extends Controller
 
         fclose($handle);
 
+        Factory::findMany(array_keys($createdIn))->each->syncMachineCount();
+
         return back()->with('success', "Machines imported: {$created} created, {$updated} updated, {$failed} failed.")
             ->with('importReport', [
                 'created' => $created,
@@ -300,18 +322,77 @@ class FactoryMachineController extends Controller
             ]);
     }
 
-    private function resolveSpecLabel(string $knitType, ?int $dia, int $gauge, ?string $explicit): string
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateMachine(Request $request, ?FactoryMachine $machine = null): array
     {
-        $trimmed = trim((string) $explicit);
-        if ($trimmed !== '') {
-            return $trimmed;
+        if ($request->filled('code')) {
+            $request->merge(['code' => strtoupper(trim((string) $request->input('code')))]);
         }
 
-        if ($knitType === 'f') {
-            return "ফ্ল্যাট · {$gauge}G";
+        $uniqueCode = Rule::unique('factory_machines', 'code')->where('factory_id', $request->integer('factory_id'));
+        if ($machine) {
+            $uniqueCode->ignore($machine->id);
         }
 
-        return $dia ? "{$dia}\" × {$gauge}G" : "{$gauge}G";
+        return $request->validate([
+            'factory_id' => ['required', 'integer', 'exists:factories,id'],
+            'code' => ['nullable', 'string', 'max:20', $uniqueCode],
+            'knit_type' => ['required', 'string', Rule::in(['c', 'f'])],
+            'dia' => ['nullable', 'integer', 'min:4', 'max:120'],
+            'gauge' => ['required', 'integer', 'min:3', 'max:60'],
+            'spec_label' => ['nullable', 'string', 'max:40'],
+            'brand' => ['nullable', 'string', 'max:255'],
+            'status' => ['required', 'string', 'max:50', 'regex:/^(idle|wait|down|maint|free|run(:.+)?)$/'],
+            'current_order_no' => ['nullable', 'string', 'max:50'],
+            'broadcast_free' => ['boolean'],
+            'free_from' => ['nullable', 'date'],
+            'daily_capacity_kg' => ['required', 'integer', 'min:5', 'max:2000'],
+            'rate_label' => ['nullable', 'string', 'max:255'],
+            'supported_fabrics' => ['nullable', 'string', 'max:500'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+    }
+
+    /**
+     * Column values shared by single create, bulk create and update.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function attributes(Request $request, array $validated): array
+    {
+        $knitType = $validated['knit_type'];
+        $dia = isset($validated['dia']) ? (int) $validated['dia'] : null;
+        $gauge = (int) $validated['gauge'];
+        $status = trim($validated['status']);
+        $orderNo = $validated['current_order_no'] ?? null;
+        $broadcast = $request->boolean('broadcast_free') || $status === 'free';
+
+        if ($status === 'free') {
+            $status = 'idle';
+        } elseif ($status === 'run' && $orderNo) {
+            $status = "run:{$orderNo}";
+        } elseif (str_starts_with($status, 'run:') && ! $orderNo) {
+            $orderNo = substr($status, 4);
+        }
+
+        return [
+            'knit_type' => $knitType,
+            'dia' => $dia,
+            'gauge' => $gauge,
+            'spec_label' => MachineCatalog::specLabel($knitType, $dia, $gauge, $validated['spec_label'] ?? null),
+            'brand' => $validated['brand'] ?? null,
+            'status' => $status,
+            'current_order_no' => $orderNo,
+            'broadcast_free' => $broadcast,
+            'free_from' => $validated['free_from'] ?? ($broadcast ? now()->toDateString() : null),
+            'daily_capacity_kg' => $validated['daily_capacity_kg'],
+            'rate_label' => $validated['rate_label'] ?? null,
+            'supported_fabrics_json' => $this->parseFabrics($validated['supported_fabrics'] ?? null),
+            'note' => $validated['note'] ?? null,
+        ];
     }
 
     /**

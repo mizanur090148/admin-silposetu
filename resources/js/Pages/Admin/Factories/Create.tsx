@@ -194,6 +194,7 @@ export default function Create({ owners, suggestedCode }: Props) {
                                     onChange={(e) => setData('total_machines', Number(e.target.value))}
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
+                                <p className="text-[11px] text-slate-500 mt-1">Recalculated from the machine list whenever machines are added or removed.</p>
                             </div>
 
                             <div>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Factory;
 use App\Models\SupplierRfq;
+use App\Support\DocumentNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -78,14 +79,8 @@ class SupplierRfqController extends Controller
             'note' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $rfqNo = trim((string) ($validated['rfq_no'] ?? ''));
-        if ($rfqNo === '') {
-            $seq = SupplierRfq::count() + 101;
-            while (SupplierRfq::where('rfq_no', 'RFQ-'.$seq)->exists()) {
-                $seq++;
-            }
-            $rfqNo = 'RFQ-'.$seq;
-        }
+        $rfqNo = trim((string) ($validated['rfq_no'] ?? ''))
+            ?: DocumentNumber::next(SupplierRfq::class, 'rfq_no', 'RFQ-', 3, 118);
 
         SupplierRfq::create([
             ...$validated,

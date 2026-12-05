@@ -7,6 +7,8 @@ use App\Models\Factory;
 use App\Models\Party;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Support\Phone;
+use App\Support\VendorAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +73,9 @@ class VendorController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'phone', 'email', 'role', 'designation', 'organization_name', 'factory_id', 'vendor_id', 'is_vendor_rep', 'is_active']);
 
+        VendorAccess::attachLogins($vendorParties);
+        VendorAccess::attachParties($vendorUsers);
+
         $counts = [
             'total' => Vendor::count(),
             'verified' => Vendor::where('is_verified', true)->count(),
@@ -96,6 +101,8 @@ class VendorController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->normalizePhoneInput($request);
+
         $validated = $request->validate([
             'user_id' => ['nullable', 'integer', 'exists:users,id'],
             'factory_id' => ['nullable', 'integer', 'exists:factories,id'],
@@ -125,6 +132,7 @@ class VendorController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $vendor = Vendor::findOrFail($id);
+        $this->normalizePhoneInput($request);
 
         $validated = $request->validate([
             'user_id' => ['nullable', 'integer', 'exists:users,id'],
@@ -167,5 +175,12 @@ class VendorController extends Controller
         });
 
         return back()->with('success', "Vendor \"{$name}\" deleted.");
+    }
+
+    private function normalizePhoneInput(Request $request): void
+    {
+        if ($request->filled('phone')) {
+            $request->merge(['phone' => Phone::normalize((string) $request->input('phone'))]);
+        }
     }
 }

@@ -82,7 +82,7 @@ class MessageThreadController extends Controller
     {
         $validated = $request->validate([
             'thread_code' => ['nullable', 'string', 'max:40', Rule::unique('message_threads', 'thread_code')],
-            'factory_code' => ['required', 'string', 'max:20'],
+            'factory_code' => ['required', 'string', 'max:20', 'exists:factories,code'],
             'party_code' => ['required', 'string', 'max:40'],
             'order_no' => ['nullable', 'string', 'max:100'],
             'title' => ['required', 'string', 'max:255'],

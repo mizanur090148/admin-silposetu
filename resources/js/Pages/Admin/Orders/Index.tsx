@@ -45,7 +45,7 @@ export default function Index({ orders, summary, factories, parties, filters }: 
     const form = useForm({
         order_no: '',
         factory_id: factories[0]?.id ? String(factories[0].id) : '',
-        party_code: parties[0]?.code || '',
+        party_code: '',
         buyer: '',
         fabric_summary: '',
         gsm: '160 GSM',
@@ -80,7 +80,7 @@ export default function Index({ orders, summary, factories, parties, filters }: 
         form.setData({
             order_no: '',
             factory_id: filters.factory_id !== 'all' ? filters.factory_id : (factories[0]?.id ? String(factories[0].id) : ''),
-            party_code: parties[0]?.code || 'abc',
+            party_code: '',
             buyer: '',
             fabric_summary: '',
             gsm: '160 GSM',
@@ -428,12 +428,16 @@ export default function Index({ orders, summary, factories, parties, filters }: 
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
                                 <datalist id="order-party-codes">
-                                    {parties.map((p) => (
+                                    {parties
+                                        .filter((p) => String(p.factory_id) === form.data.factory_id)
+                                        .map((p) => (
                                         <option key={p.id} value={p.code}>
                                             {p.name}
                                         </option>
                                     ))}
                                 </datalist>
+                                <p className="text-[11px] text-slate-500 mt-1">An unknown code or name creates a new vendor party for this factory.</p>
+                                {form.errors.party_code && <p className="text-rose-500 mt-1">{form.errors.party_code}</p>}
                             </div>
                             <div>
                                 <label className="block font-semibold mb-1">Buyer</label>

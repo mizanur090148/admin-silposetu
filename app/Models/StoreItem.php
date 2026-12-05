@@ -2,8 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StoreItem extends Model
 {
@@ -13,6 +14,7 @@ class StoreItem extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'factory_id',
         'item_code',
         'name',
         'category',
@@ -36,8 +38,20 @@ class StoreItem extends Model
         ];
     }
 
-    public function issueLogs(): HasMany
+    public function factory(): BelongsTo
     {
-        return $this->hasMany(StoreIssueLog::class, 'item_code', 'item_code');
+        return $this->belongsTo(Factory::class, 'factory_id');
+    }
+
+    /**
+     * Item codes repeat across factories, so the logs are matched on both columns.
+     *
+     * @return Builder<StoreIssueLog>
+     */
+    public function issueLogs(): Builder
+    {
+        return StoreIssueLog::query()
+            ->where('item_code', $this->item_code)
+            ->where('factory_id', $this->factory_id);
     }
 }

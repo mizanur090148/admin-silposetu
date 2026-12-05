@@ -1,7 +1,17 @@
 import React, { FormEvent, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import FormErrors from '@/Components/FormErrors';
 import Pagination from '@/Components/Pagination';
+import {
+    EMPLOYEE_STATUSES,
+    EMPLOYEE_TYPES,
+    PAYMENT_TERMS,
+    SHIFTS,
+    monthlyEstimate,
+    optionLabel,
+    withCurrent,
+} from '@/utils/workforce';
 import {
     Building2,
     CalendarCheck2,
@@ -44,7 +54,11 @@ interface Props {
         total_parties: number;
         active_parties: number;
         daily_wage_pool_tk: number;
+        on_leave_employees: number;
+        basic_salary_pool_tk: number;
+        monthly_payroll_tk: number;
     };
+    machines: { id: number; factory_id: number; code: string; spec_label: string }[];
     factories: FactoryRef[];
     employeeRoster: RosterEmployee[];
     filters: {
@@ -75,6 +89,7 @@ export default function Index({
     summary,
     factories,
     employeeRoster,
+    machines,
     filters,
 }: Props) {
     const [search, setSearch] = useState(filters.search || '');
@@ -95,6 +110,7 @@ export default function Index({
         shift: 'A',
         machine_assigned: '',
         daily_wage: '550',
+        basic_salary: '',
         joining_date: '',
         status: 'active',
         notes: '',
@@ -152,6 +168,7 @@ export default function Index({
             shift: 'A',
             machine_assigned: '',
             daily_wage: '550',
+            basic_salary: '',
             joining_date: '',
             status: 'active',
             notes: '',
@@ -173,6 +190,7 @@ export default function Index({
             shift: emp.shift,
             machine_assigned: emp.machine_assigned || '',
             daily_wage: String(emp.daily_wage),
+            basic_salary: String(emp.basic_salary),
             joining_date: emp.joining_date ? emp.joining_date.slice(0, 10) : '',
             status: emp.status,
             notes: emp.notes || '',
@@ -310,6 +328,8 @@ export default function Index({
         }
     };
 
+    const factoryMachines = machines.filter((m) => String(m.factory_id) === empForm.data.factory_id);
+
     const tabs = [
         { id: 'employees', label: `Employees (${summary.total_employees})`, icon: Users },
         { id: 'attendance', label: `Attendance (${summary.attendance_records})`, icon: CalendarCheck2 },
@@ -322,11 +342,14 @@ export default function Index({
 
             <div className="space-y-6">
                 {/* Summary */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-center">
                     {[
                         { label: 'Active Staff', val: `${summary.active_employees} / ${summary.total_employees}`, cls: 'text-slate-900 dark:text-white' },
                         { label: 'Operators', val: summary.operators, cls: 'text-blue-600' },
+                        { label: 'On Leave', val: summary.on_leave_employees, cls: 'text-violet-600' },
                         { label: 'Daily Wage Pool', val: `৳${Math.round(summary.daily_wage_pool_tk).toLocaleString()}`, cls: 'text-emerald-600' },
+                        { label: 'Basic Salary Pool', val: `৳${Math.round(summary.basic_salary_pool_tk).toLocaleString()}`, cls: 'text-emerald-600' },
+                        { label: 'Est. Monthly Payroll', val: `৳${Math.round(summary.monthly_payroll_tk).toLocaleString()}`, cls: 'text-rose-600' },
                         { label: 'Attendance Punches', val: summary.attendance_records, cls: 'text-indigo-600' },
                         { label: 'Present / OT', val: summary.present_attendance, cls: 'text-teal-600' },
                         { label: 'Active Parties', val: `${summary.active_parties} / ${summary.total_parties}`, cls: 'text-amber-600' },
@@ -432,11 +455,9 @@ export default function Index({
                                     className="py-2 px-3 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 >
                                     <option value="all">All Roles</option>
-                                    <option value="operator">Operator</option>
-                                    <option value="supervisor">Supervisor</option>
-                                    <option value="technician">Technician</option>
-                                    <option value="helper">Helper</option>
-                                    <option value="staff">Staff</option>
+                                    {EMPLOYEE_TYPES.map((o) => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
                                 </select>
                                 <select
                                     value={filters.status}
@@ -444,8 +465,19 @@ export default function Index({
                                     className="py-2 px-3 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 >
                                     <option value="all">Any Status</option>
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
+                                    {EMPLOYEE_STATUSES.map((o) => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
+                                </select>
+                                <select
+                                    value={filters.shift}
+                                    onChange={(e) => applyFilter({ shift: e.target.value })}
+                                    className="py-2 px-3 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                                >
+                                    <option value="all">All Shifts</option>
+                                    {SHIFTS.map((o) => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
                                 </select>
                             </>
                         )}
@@ -464,9 +496,9 @@ export default function Index({
                                     className="py-2 px-3 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 >
                                     <option value="all">All Shifts</option>
-                                    <option value="A">Shift A</option>
-                                    <option value="B">Shift B</option>
-                                    <option value="C">Shift C</option>
+                                    {SHIFTS.map((o) => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
                                 </select>
                             </>
                         )}
@@ -499,7 +531,7 @@ export default function Index({
                                         <th className="py-3 px-4">Employee &amp; ID</th>
                                         <th className="py-3 px-4">Factory &amp; Role</th>
                                         <th className="py-3 px-4">Shift &amp; Machine</th>
-                                        <th className="py-3 px-4">Daily Wage</th>
+                                        <th className="py-3 px-4">Pay</th>
                                         <th className="py-3 px-4">Status</th>
                                         <th className="py-3 px-4 text-right">Actions</th>
                                     </tr>
@@ -520,23 +552,34 @@ export default function Index({
                                                     </Link>
                                                 )}
                                                 <p className="text-[11px] text-slate-500 uppercase">
-                                                    {emp.employee_type} {emp.designation ? `· ${emp.designation}` : ''}
+                                                    {optionLabel(EMPLOYEE_TYPES, emp.employee_type)} {emp.designation ? `· ${emp.designation}` : ''}
                                                 </p>
                                             </td>
                                             <td className="py-3 px-4">
                                                 <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">Shift {emp.shift}</span>
                                                 <p className="text-[11px] font-mono text-slate-500 mt-1">{emp.machine_assigned || 'Unassigned'}</p>
                                             </td>
-                                            <td className="py-3 px-4 font-bold text-emerald-600">৳{Number(emp.daily_wage).toLocaleString()}</td>
+                                            <td className="py-3 px-4">
+                                                <p className="font-bold text-emerald-600">
+                                                    {Number(emp.basic_salary) > 0
+                                                        ? `৳${Number(emp.basic_salary).toLocaleString()} basic`
+                                                        : `৳${Number(emp.daily_wage).toLocaleString()}/day`}
+                                                </p>
+                                                <p className="text-[11px] text-slate-500">
+                                                    ≈ ৳{Math.round(monthlyEstimate(emp.daily_wage, emp.basic_salary)).toLocaleString()}/month
+                                                </p>
+                                            </td>
                                             <td className="py-3 px-4">
                                                 <span
                                                     className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                                                         emp.status === 'active'
                                                             ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                                                            : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                                                            : emp.status === 'on_leave'
+                                                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                                                              : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                                                     }`}
                                                 >
-                                                    {emp.status}
+                                                    {optionLabel(EMPLOYEE_STATUSES, emp.status)}
                                                 </span>
                                             </td>
                                             <td className="py-3 px-4 text-right">
@@ -707,6 +750,13 @@ export default function Index({
                                             </td>
                                             <td className="py-3 px-4 max-w-[220px]">
                                                 <p>{p.contact_person || '—'} {p.phone ? `· ${p.phone}` : ''}</p>
+                                                {p.type === 'ven' && (
+                                                    <p className={`text-[11px] font-semibold ${p.vendor_logins?.length ? 'text-emerald-600' : 'text-slate-400'}`}>
+                                                        {p.vendor_logins?.length
+                                                            ? `Vendor login: ${p.vendor_logins.map((u) => u.name).join(', ')}`
+                                                            : 'No vendor login linked'}
+                                                    </p>
+                                                )}
                                                 <p className="text-[11px] text-slate-500 truncate">{p.address || '—'} {p.bin_tin ? `· BIN ${p.bin_tin}` : ''}</p>
                                             </td>
                                             <td className="py-3 px-4">
@@ -805,11 +855,9 @@ export default function Index({
                                     onChange={(e) => empForm.setData('employee_type', e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 >
-                                    <option value="operator">Operator</option>
-                                    <option value="supervisor">Supervisor</option>
-                                    <option value="technician">Technician</option>
-                                    <option value="helper">Helper</option>
-                                    <option value="staff">Staff</option>
+                                    {withCurrent(EMPLOYEE_TYPES, empForm.data.employee_type).map((o) => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
                                 </select>
                             </div>
                             <div>
@@ -827,7 +875,8 @@ export default function Index({
                                 <input
                                     type="text"
                                     value={empForm.data.id_no}
-                                    onChange={(e) => empForm.setData('id_no', e.target.value)}
+                                    onChange={(e) => empForm.setData('id_no', e.target.value.toUpperCase())}
+                                    placeholder="Auto (OP-101, HLP-201…)"
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
                             </div>
@@ -856,30 +905,48 @@ export default function Index({
                                     onChange={(e) => empForm.setData('shift', e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 >
-                                    <option value="A">Shift A</option>
-                                    <option value="B">Shift B</option>
-                                    <option value="C">Shift C</option>
+                                    {withCurrent(SHIFTS, empForm.data.shift).map((o) => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
                                 </select>
                             </div>
                             <div>
                                 <label className="block font-semibold mb-1">Assigned Machine</label>
-                                <input
-                                    type="text"
+                                <select
                                     value={empForm.data.machine_assigned}
                                     onChange={(e) => empForm.setData('machine_assigned', e.target.value)}
-                                    placeholder="M-01"
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-                                />
+                                >
+                                    <option value="">Unassigned</option>
+                                    {withCurrent(
+                                        factoryMachines.map((m) => ({ value: m.code, label: `${m.code} — ${m.spec_label}` })),
+                                        empForm.data.machine_assigned
+                                    ).map((o) => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
+                                </select>
                             </div>
                             <div>
-                                <label className="block font-semibold mb-1">Daily Wage (৳) *</label>
+                                <label className="block font-semibold mb-1">Daily Wage (৳)</label>
                                 <input
                                     type="number"
                                     step="0.01"
                                     min={0}
-                                    required
+                                    max={50000}
                                     value={empForm.data.daily_wage}
                                     onChange={(e) => empForm.setData('daily_wage', e.target.value)}
+                                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                                />
+                            </div>
+                            <div>
+                                <label className="block font-semibold mb-1">Basic Salary (৳/month)</label>
+                                <input
+                                    type="number"
+                                    step="0.01"
+                                    min={0}
+                                    max={1000000}
+                                    value={empForm.data.basic_salary}
+                                    onChange={(e) => empForm.setData('basic_salary', e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
                             </div>
@@ -890,8 +957,9 @@ export default function Index({
                                     onChange={(e) => empForm.setData('status', e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 >
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
+                                    {EMPLOYEE_STATUSES.map((o) => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
                                 </select>
                             </div>
                             <div>
@@ -912,6 +980,7 @@ export default function Index({
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
                             </div>
+                            <FormErrors errors={empForm.errors} className="sm:col-span-2" />
                             <div className="sm:col-span-2 flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                                 <button type="button" onClick={() => setShowEmpModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
                                     Cancel
@@ -984,9 +1053,9 @@ export default function Index({
                                     onChange={(e) => attForm.setData('shift', e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 >
-                                    <option value="A">Shift A</option>
-                                    <option value="B">Shift B</option>
-                                    <option value="C">Shift C</option>
+                                    {withCurrent(SHIFTS, attForm.data.shift).map((o) => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
                                 </select>
                             </div>
                             <div>
@@ -1051,6 +1120,7 @@ export default function Index({
                                     />
                                 </div>
                             </div>
+                            <FormErrors errors={attForm.errors} className="sm:col-span-2" />
                             <div className="sm:col-span-2 flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                                 <button type="button" onClick={() => setShowAttModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
                                     Cancel
@@ -1110,7 +1180,6 @@ export default function Index({
                                     placeholder="Auto if blank"
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono"
                                 />
-                                {partyForm.errors.code && <p className="text-rose-500 mt-1">{partyForm.errors.code}</p>}
                             </div>
                             <div>
                                 <label className="block font-semibold mb-1">Party Name *</label>
@@ -1137,8 +1206,12 @@ export default function Index({
                                     type="text"
                                     value={partyForm.data.phone}
                                     onChange={(e) => partyForm.setData('phone', e.target.value)}
+                                    placeholder="01XXXXXXXXX"
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
+                                {partyForm.data.type === 'ven' && (
+                                    <p className="text-[11px] text-slate-500 mt-1">A vendor login with this mobile number can see this ledger.</p>
+                                )}
                             </div>
                             <div>
                                 <label className="block font-semibold mb-1">Default Rate (৳/kg)</label>
@@ -1162,10 +1235,31 @@ export default function Index({
                             </div>
                             <div>
                                 <label className="block font-semibold mb-1">Payment Terms</label>
-                                <input
-                                    type="text"
+                                <select
                                     value={partyForm.data.payment_terms}
                                     onChange={(e) => partyForm.setData('payment_terms', e.target.value)}
+                                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                                >
+                                    {withCurrent(PAYMENT_TERMS, partyForm.data.payment_terms).map((o) => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block font-semibold mb-1">Email</label>
+                                <input
+                                    type="email"
+                                    value={partyForm.data.email}
+                                    onChange={(e) => partyForm.setData('email', e.target.value)}
+                                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                                />
+                            </div>
+                            <div>
+                                <label className="block font-semibold mb-1">BIN / TIN</label>
+                                <input
+                                    type="text"
+                                    value={partyForm.data.bin_tin}
+                                    onChange={(e) => partyForm.setData('bin_tin', e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
                             </div>
@@ -1178,6 +1272,7 @@ export default function Index({
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
                             </div>
+                            <FormErrors errors={partyForm.errors} className="sm:col-span-2" />
                             <div className="sm:col-span-2 flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                                 <button type="button" onClick={() => setShowPartyModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
                                     Cancel

@@ -53,6 +53,19 @@ class Factory extends Model
         ];
     }
 
+    /**
+     * KnitKhata treats the machine rows as the source of truth for the machine total.
+     */
+    public function syncMachineCount(): void
+    {
+        $this->update(['total_machines' => $this->factoryMachines()->count()]);
+    }
+
+    public function storeItems(): HasMany
+    {
+        return $this->hasMany(StoreItem::class, 'factory_id');
+    }
+
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');

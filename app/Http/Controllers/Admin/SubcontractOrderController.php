@@ -12,6 +12,7 @@ use App\Models\OrderLine;
 use App\Models\Party;
 use App\Models\Production;
 use App\Models\SubcontractOrder;
+use App\Support\PartyResolver;
 use App\Support\PlanCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -98,7 +99,7 @@ class SubcontractOrderController extends Controller
         $validated = $request->validate([
             'order_no' => ['nullable', 'string', 'max:100', Rule::unique('subcontract_orders', 'order_no')],
             'factory_id' => ['required', 'integer', 'exists:factories,id'],
-            'party_id' => ['nullable', 'integer', 'exists:parties,id'],
+            'party_id' => ['nullable', 'integer', Rule::exists('parties', 'id')->where('factory_id', $request->integer('factory_id'))],
             'party_code' => ['required', 'string', 'max:100'],
             'buyer' => ['nullable', 'string', 'max:255'],
             'fabric_summary' => ['required', 'string', 'max:1000'],
@@ -129,16 +130,17 @@ class SubcontractOrderController extends Controller
             ->values()
             ->all();
 
-        $partyId = $validated['party_id'] ?? Party::where('factory_id', (int) $validated['factory_id'])
-            ->where('code', $validated['party_code'])
-            ->value('id');
+        $order = DB::transaction(function () use ($validated, $orderNo, $machines): SubcontractOrder {
+            $factoryId = (int) $validated['factory_id'];
+            $party = ! empty($validated['party_id'])
+                ? Party::findOrFail($validated['party_id'])
+                : PartyResolver::resolve($factoryId, $validated['party_code']);
 
-        $order = DB::transaction(function () use ($validated, $orderNo, $machines, $partyId): SubcontractOrder {
             $order = SubcontractOrder::create([
                 'order_no' => $orderNo,
                 'factory_id' => $validated['factory_id'],
-                'party_id' => $partyId,
-                'party_code' => trim($validated['party_code']),
+                'party_id' => $party->id,
+                'party_code' => $party->code,
                 'buyer' => $validated['buyer'] ?? null,
                 'fabric_summary' => $validated['fabric_summary'],
                 'gsm' => $validated['gsm'] ?? null,
@@ -230,6 +232,7 @@ class SubcontractOrderController extends Controller
 
         $operators = Employee::query()
             ->where('factory_id', $order->factory_id)
+            ->where('status', 'active')
             ->orderBy('name')
             ->get(['id', 'name', 'employee_type', 'shift', 'machine_assigned']);
 
@@ -278,9 +281,16 @@ class SubcontractOrderController extends Controller
             $completeDate = now()->toDateString();
         }
 
+        $partyCode = trim($validated['party_code']);
+        if (! $order->party_id || $partyCode !== $order->party_code) {
+            $party = PartyResolver::resolve((int) $order->factory_id, $partyCode);
+            $order->party_id = $party->id;
+            $partyCode = $party->code;
+        }
+
         $order->update([
             'buyer' => $validated['buyer'] ?? null,
-            'party_code' => trim($validated['party_code']),
+            'party_code' => $partyCode,
             'fabric_summary' => $validated['fabric_summary'],
             'gsm' => $validated['gsm'] ?? null,
             'finish_gsm' => $validated['finish_gsm'] ?? null,

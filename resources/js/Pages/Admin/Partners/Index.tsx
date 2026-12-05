@@ -418,6 +418,7 @@ export default function Index({
                                         </option>
                                     ))}
                                 </select>
+                                {form.errors.user_id && <p className="text-rose-500 text-[11px] mt-1">{form.errors.user_id}</p>}
                             </div>
                             <div>
                                 <label className="block font-semibold mb-1">Total Referrals *</label>

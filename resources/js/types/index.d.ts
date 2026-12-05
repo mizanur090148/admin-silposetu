@@ -56,6 +56,7 @@ export interface User {
     role: UserRole;
     designation: string | null;
     organization_name: string | null;
+    linked_parties?: { id: number; code: string; name: string; factory_code: string | null }[];
     factory_id: number | null;
     vendor_id: number | null;
     supplier_id: number | null;
@@ -338,7 +339,8 @@ export interface StoreIssueLogRow {
     machine_code: string;
     qty: number;
     issued_by: string;
-    item?: { id: number; item_code: string; name: string; unit: string } | null;
+    factory_id: number | null;
+    item_name?: string | null;
 }
 
 export interface EmployeeRow {
@@ -353,6 +355,7 @@ export interface EmployeeRow {
     shift: string;
     machine_assigned: string | null;
     daily_wage: string | number;
+    basic_salary: string | number;
     joining_date: string | null;
     status: string;
     notes: string | null;
@@ -393,6 +396,7 @@ export interface PartyRow {
     is_active: boolean;
     subcontract_orders_count?: number;
     factory?: FactoryRef | null;
+    vendor_logins?: { id: number; name: string; phone: string }[];
 }
 
 export interface FactoryExpenseRow {
@@ -411,6 +415,8 @@ export interface FactoryExpenseRow {
 
 export interface StoreItemRow {
     id: number;
+    factory_id: number | null;
+    factory?: FactoryRef | null;
     item_code: string;
     name: string;
     category: string;

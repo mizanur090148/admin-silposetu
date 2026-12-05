@@ -1,6 +1,7 @@
 import React, { FormEvent, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import FormErrors from '@/Components/FormErrors';
 import Pagination from '@/Components/Pagination';
 import {
     AlertTriangle,
@@ -98,17 +99,42 @@ export default function Index({
     const [editingItem, setEditingItem] = useState<StoreItemRow | null>(null);
     const [movingItem, setMovingItem] = useState<StoreItemRow | null>(null);
 
+    const firstOrder = orders[0];
+    const firstFactory = factories.find((f) => f.id === firstOrder?.factory_id) ?? factories[0];
+
     const billForm = useForm({
         bill_no: '',
-        factory_code: factories[0]?.code || 'f1',
-        party_code: parties[0]?.code || 'abc',
+        factory_code: firstFactory?.code || '',
+        party_code: firstOrder?.party_code || '',
         bill_date: new Date().toISOString().slice(0, 10),
         jv_no: '',
-        order_no: orders[0]?.order_no || '',
-        fabrication: orders[0]?.fabric_summary || 'Single Jersey',
-        qty_kg: String(orders[0]?.delivered_kg || orders[0]?.done_kg || 100),
-        rate_tk: String(orders[0]?.rate_tk || 14),
+        order_no: firstOrder?.order_no || '',
+        fabrication: firstOrder?.fabric_summary || 'Single Jersey',
+        qty_kg: String(firstOrder?.delivered_kg || firstOrder?.done_kg || 100),
+        rate_tk: String(firstOrder?.rate_tk || 14),
     });
+
+    const billFactoryId = factories.find((f) => f.code === billForm.data.factory_code)?.id;
+    const billParties = parties.filter((p) => p.factory_id === billFactoryId);
+    const billOrders = orders.filter(
+        (o) => o.factory_id === billFactoryId && (!billForm.data.party_code || o.party_code === billForm.data.party_code)
+    );
+
+    const selectBillOrder = (orderNo: string) => {
+        const order = billOrders.find((o) => o.order_no === orderNo);
+        billForm.setData((prev) => ({
+            ...prev,
+            order_no: orderNo,
+            ...(order
+                ? {
+                      party_code: order.party_code,
+                      fabrication: order.fabric_summary,
+                      qty_kg: String(order.delivered_kg || order.done_kg || prev.qty_kg),
+                      rate_tk: String(order.rate_tk),
+                  }
+                : {}),
+        }));
+    };
 
     const paymentForm = useForm({
         amount: '',
@@ -130,7 +156,14 @@ export default function Index({
         notes: '',
     });
 
+    const defaultStoreFactoryId = () => {
+        const selected = factories.find((f) => f.code === filters.factory_code) ?? factories[0];
+
+        return selected ? String(selected.id) : '';
+    };
+
     const itemForm = useForm({
+        factory_id: defaultStoreFactoryId(),
         item_code: '',
         name: '',
         category: 'নিডল ও সিংকার',
@@ -228,6 +261,7 @@ export default function Index({
         setEditingItem(null);
         itemForm.clearErrors();
         itemForm.setData({
+            factory_id: defaultStoreFactoryId(),
             item_code: '',
             name: '',
             category: 'নিডল ও সিংকার',
@@ -244,6 +278,7 @@ export default function Index({
         setEditingItem(item);
         itemForm.clearErrors();
         itemForm.setData({
+            factory_id: item.factory_id ? String(item.factory_id) : '',
             item_code: item.item_code,
             name: item.name,
             category: item.category,
@@ -393,7 +428,6 @@ export default function Index({
                                 className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                             />
                         </div>
-                        {tab !== 'store' && (
                             <select
                                 value={filters.factory_code}
                                 onChange={(e) => applyFilter({ factory_code: e.target.value })}
@@ -406,7 +440,6 @@ export default function Index({
                                     </option>
                                 ))}
                             </select>
-                        )}
                         {tab === 'expenses' && (
                             <select
                                 value={filters.expense_category}
@@ -657,6 +690,9 @@ export default function Index({
                                                         <span className="font-mono font-bold text-blue-600">{item.item_code}</span>
                                                         <p className="font-semibold text-slate-900 dark:text-white">{item.name}</p>
                                                         <p className="text-[11px] text-slate-500">{item.category}</p>
+                                                        <p className={`text-[11px] ${item.factory ? 'text-slate-500' : 'font-semibold text-amber-600'}`}>
+                                                            {item.factory ? `${item.factory.code} — ${item.factory.name}` : 'Not assigned to a factory'}
+                                                        </p>
                                                     </td>
                                                     <td className="py-3 px-4">
                                                         <span
@@ -738,7 +774,7 @@ export default function Index({
                                     <div key={log.id} className="p-3.5 flex items-center justify-between gap-2">
                                         <div>
                                             <p className="font-semibold text-slate-900 dark:text-white">
-                                                <span className="font-mono text-blue-600">{log.item_code}</span> · {log.item?.name || 'Item'}
+                                                <span className="font-mono text-blue-600">{log.item_code}</span> · {log.item_name || 'Item'}
                                             </p>
                                             <p className="text-[11px] text-slate-500">
                                                 MC: {log.machine_code} · By {log.issued_by} · {log.date_label}
@@ -902,7 +938,7 @@ export default function Index({
                                 <label className="block font-semibold mb-1">Factory *</label>
                                 <select
                                     value={billForm.data.factory_code}
-                                    onChange={(e) => billForm.setData('factory_code', e.target.value)}
+                                    onChange={(e) => billForm.setData((prev) => ({ ...prev, factory_code: e.target.value, party_code: '', order_no: '' }))}
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 >
                                     {factories.map((f) => (
@@ -917,20 +953,32 @@ export default function Index({
                                 <input
                                     type="text"
                                     required
+                                    list="bill-parties"
                                     value={billForm.data.party_code}
                                     onChange={(e) => billForm.setData('party_code', e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
+                                <datalist id="bill-parties">
+                                    {billParties.map((p) => (
+                                        <option key={p.id} value={p.code}>{p.name}</option>
+                                    ))}
+                                </datalist>
                             </div>
                             <div>
                                 <label className="block font-semibold mb-1">Order No *</label>
                                 <input
                                     type="text"
                                     required
+                                    list="bill-orders"
                                     value={billForm.data.order_no}
-                                    onChange={(e) => billForm.setData('order_no', e.target.value)}
+                                    onChange={(e) => selectBillOrder(e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
+                                <datalist id="bill-orders">
+                                    {billOrders.map((o) => (
+                                        <option key={o.id} value={o.order_no}>{o.fabric_summary}</option>
+                                    ))}
+                                </datalist>
                             </div>
                             <div>
                                 <label className="block font-semibold mb-1">Bill Date *</label>
@@ -976,6 +1024,7 @@ export default function Index({
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
                             </div>
+                            <FormErrors errors={billForm.errors} className="col-span-2" />
                             <div className="col-span-2 flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                                 <button type="button" onClick={() => setShowNewBillModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
                                     Cancel
@@ -1110,6 +1159,22 @@ export default function Index({
                             </button>
                         </div>
                         <form onSubmit={submitItem} className="p-5 grid grid-cols-2 gap-3 text-xs">
+                            <div className="col-span-2">
+                                <label className="block font-semibold mb-1">Factory *</label>
+                                <select
+                                    required
+                                    value={itemForm.data.factory_id}
+                                    onChange={(e) => itemForm.setData('factory_id', e.target.value)}
+                                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                                >
+                                    <option value="">Select factory</option>
+                                    {factories.map((f) => (
+                                        <option key={f.id} value={f.id}>
+                                            {f.code} — {f.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                             {!editingItem && (
                                 <div>
                                     <label className="block font-semibold mb-1">Item Code</label>
@@ -1127,11 +1192,17 @@ export default function Index({
                                 <input
                                     type="text"
                                     required
+                                    list="store-categories"
                                     value={itemForm.data.category}
                                     onChange={(e) => itemForm.setData('category', e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
                             </div>
+                            <datalist id="store-categories">
+                                {['নিডল ও সিংকার', 'নিটিং অয়েল', 'স্পেয়ার পার্টস', 'ইলেকট্রিক গুডস'].map((category) => (
+                                    <option key={category} value={category} />
+                                ))}
+                            </datalist>
                             <div className="col-span-2">
                                 <label className="block font-semibold mb-1">Item Name *</label>
                                 <input
@@ -1186,6 +1257,7 @@ export default function Index({
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
                             </div>
+                            <FormErrors errors={itemForm.errors} className="col-span-2" />
                             <div className="col-span-2 flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                                 <button type="button" onClick={() => setShowStoreModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
                                     Cancel
@@ -1270,6 +1342,7 @@ export default function Index({
                                     />
                                 </div>
                             )}
+                            <FormErrors errors={movementForm.errors} />
                             <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                                 <button type="button" onClick={() => setMovingItem(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
                                     Cancel

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 class User extends Authenticatable
 {
@@ -100,6 +101,17 @@ class User extends Authenticatable
     public function subcontractPosts(): HasMany
     {
         return $this->hasMany(SubcontractPost::class, 'user_id');
+    }
+
+    /**
+     * Sign the user out of KnitKhata by dropping their Sanctum tokens from the shared database.
+     */
+    public function revokeAppSessions(): void
+    {
+        DB::table('personal_access_tokens')
+            ->where('tokenable_type', self::class)
+            ->where('tokenable_id', $this->id)
+            ->delete();
     }
 
     public function isAdmin(): bool

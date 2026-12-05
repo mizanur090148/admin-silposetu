@@ -182,6 +182,7 @@ Route::middleware(['auth', 'admin'])->group(function (): void {
 
     Route::get('/factory-machines', [FactoryMachineController::class, 'index'])->name('admin.factory-machines.index');
     Route::post('/factory-machines', [FactoryMachineController::class, 'store'])->name('admin.factory-machines.store');
+    Route::post('/factory-machines/bulk', [FactoryMachineController::class, 'bulkStore'])->name('admin.factory-machines.bulk');
     Route::post('/factory-machines/import', [FactoryMachineController::class, 'importStore'])->name('admin.factory-machines.import');
     Route::get('/factory-machines/template', [FactoryMachineController::class, 'downloadTemplate'])->name('admin.factory-machines.template');
     Route::put('/factory-machines/{id}', [FactoryMachineController::class, 'update'])->whereNumber('id')->name('admin.factory-machines.update');

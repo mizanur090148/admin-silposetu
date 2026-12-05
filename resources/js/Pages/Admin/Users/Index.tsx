@@ -1,6 +1,7 @@
 import React, { useState, FormEvent } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import FormErrors from '@/Components/FormErrors';
 import Pagination from '@/Components/Pagination';
 import { Users, Search, Plus, Pencil, Power, Trash2, X } from 'lucide-react';
 import { FactoryRef, PaginatedData, SupplierRef, User, UserRole, VendorRef } from '@/types';
@@ -246,7 +247,14 @@ export default function Index({ users, counts, filters, factories, vendors, supp
                                                     {u.supplier && <p>Supplier: {u.supplier.name}</p>}
                                                     {u.partner_code && <p>Partner: {u.partner_code}</p>}
                                                     {u.party_code && <p>Party: {u.party_code}</p>}
-                                                    {!u.factory && !u.vendor && !u.supplier && !u.partner_code && !u.party_code && '—'}
+                                                    {u.role === 'ven' && (
+                                                        <p className={u.linked_parties?.length ? 'text-emerald-600' : 'text-amber-600'}>
+                                                            {u.linked_parties?.length
+                                                                ? `Ledgers: ${u.linked_parties.map((p) => `${p.factory_code}/${p.code}`).join(', ')}`
+                                                                : 'No ledger linked by phone'}
+                                                        </p>
+                                                    )}
+                                                    {!u.factory && !u.vendor && !u.supplier && !u.partner_code && !u.party_code && u.role !== 'ven' && '—'}
                                                 </td>
                                                 <td className="py-3.5 px-4 text-[11px]">
                                                     <p className="uppercase font-semibold">
@@ -353,6 +361,11 @@ export default function Index({ users, counts, filters, factories, vendors, supp
                                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                 />
                                 {form.errors.phone && <p className="text-rose-500 mt-1">{form.errors.phone}</p>}
+                                {form.data.role === 'ven' && (
+                                    <p className="text-[11px] text-slate-500 mt-1">
+                                        Factory ledgers are linked by this number: a factory must save it on the vendor party.
+                                    </p>
+                                )}
                             </div>
                             <div>
                                 <label className="block font-semibold mb-1">Email</label>
@@ -433,6 +446,9 @@ export default function Index({ users, counts, filters, factories, vendors, supp
                                         </option>
                                     ))}
                                 </select>
+                                {form.data.role === 'fac' && !form.data.factory_id && (
+                                    <p className="text-[11px] text-amber-600 mt-1">A factory user without a factory sees no data in KnitKhata.</p>
+                                )}
                             </div>
                             <div>
                                 <label className="block font-semibold mb-1">Linked Vendor</label>
@@ -471,6 +487,7 @@ export default function Index({ users, counts, filters, factories, vendors, supp
                                         type="text"
                                         value={form.data.partner_code}
                                         onChange={(e) => form.setData('partner_code', e.target.value)}
+                                        placeholder={form.data.role === 'par' ? 'Auto (PAR-…)' : ''}
                                         className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                                     />
                                 </div>
@@ -529,7 +546,7 @@ export default function Index({ users, counts, filters, factories, vendors, supp
                                 </label>
                                 <label className="flex items-center gap-1.5 font-medium">
                                     <input type="checkbox" checked={form.data.is_owner} onChange={(e) => form.setData('is_owner', e.target.checked)} />
-                                    Is Owner
+                                    Factory Owner (manages the team)
                                 </label>
                                 <label className="flex items-center gap-1.5 font-medium">
                                     <input type="checkbox" checked={form.data.is_vendor_rep} onChange={(e) => form.setData('is_vendor_rep', e.target.checked)} />
@@ -540,6 +557,7 @@ export default function Index({ users, counts, filters, factories, vendors, supp
                                     Can Message
                                 </label>
                             </div>
+                            <FormErrors errors={form.errors} className="sm:col-span-2" />
                             <div className="sm:col-span-2 flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                                 <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
                                     Cancel

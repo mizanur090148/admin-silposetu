@@ -141,7 +141,7 @@ class FloorErpAndWorkforceTest extends TestCase
             'name' => 'Babul Miah',
             'mobile' => '01711009988',
             'designation' => 'Senior Operator',
-            'shift' => 'D',
+            'shift' => 'Day',
             'machine_assigned' => 'M-02',
             'daily_wage' => 650,
             'status' => 'active',
@@ -153,7 +153,7 @@ class FloorErpAndWorkforceTest extends TestCase
             'factory_id' => $factory->id,
             'employee_type' => 'supervisor',
             'name' => 'Babul Miah',
-            'shift' => 'N',
+            'shift' => 'Night',
             'daily_wage' => 800,
             'status' => 'active',
         ])->assertRedirect();

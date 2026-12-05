@@ -7,6 +7,7 @@ use App\Models\Partner;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -73,19 +74,11 @@ class PartnerController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'user_id' => ['nullable', 'integer', 'exists:users,id'],
-            'partner_code' => ['required', 'string', 'max:30', Rule::unique('partners', 'partner_code')],
-            'total_referrals' => ['required', 'integer', 'min:0'],
-            'active_factories_count' => ['required', 'integer', 'min:0'],
-            'total_commission_tk' => ['required', 'numeric', 'min:0'],
-            'withdrawn_commission_tk' => ['required', 'numeric', 'min:0'],
-            'balance_commission_tk' => ['required', 'numeric', 'min:0'],
-            'payout_method' => ['required', 'string', 'max:30'],
-            'payout_number' => ['nullable', 'string', 'max:30'],
-        ]);
+        $validated = $this->validatePartner($request);
 
-        Partner::create($validated);
+        DB::transaction(function () use ($validated): void {
+            $this->linkUser(Partner::create($validated));
+        });
 
         return back()->with('success', "Partner {$validated['partner_code']} created.");
     }
@@ -93,45 +86,46 @@ class PartnerController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $partner = Partner::findOrFail($id);
+        $validated = $this->validatePartner($request, $partner);
+        $previousUserId = $partner->user_id;
+        $previousCode = $partner->partner_code;
 
-        $validated = $request->validate([
-            'user_id' => ['nullable', 'integer', 'exists:users,id'],
-            'partner_code' => ['required', 'string', 'max:30', Rule::unique('partners', 'partner_code')->ignore($partner->id)],
-            'total_referrals' => ['required', 'integer', 'min:0'],
-            'active_factories_count' => ['required', 'integer', 'min:0'],
-            'total_commission_tk' => ['required', 'numeric', 'min:0'],
-            'withdrawn_commission_tk' => ['required', 'numeric', 'min:0'],
-            'balance_commission_tk' => ['required', 'numeric', 'min:0'],
-            'payout_method' => ['required', 'string', 'max:30'],
-            'payout_number' => ['nullable', 'string', 'max:30'],
-        ]);
+        DB::transaction(function () use ($partner, $validated, $previousUserId, $previousCode): void {
+            $partner->update($validated);
 
-        $partner->update($validated);
+            if ($previousUserId && $previousUserId !== $partner->user_id) {
+                User::whereKey($previousUserId)->where('partner_code', $previousCode)->update(['partner_code' => null]);
+            }
+
+            $this->linkUser($partner);
+        });
 
         return back()->with('success', "Partner {$partner->partner_code} updated.");
     }
 
     public function recordPayout(Request $request, int $id): RedirectResponse
     {
-        $partner = Partner::findOrFail($id);
-
         $validated = $request->validate([
             'amount_tk' => ['required', 'numeric', 'min:1'],
         ]);
 
         $amount = round((float) $validated['amount_tk'], 2);
-        $balance = round((float) $partner->balance_commission_tk, 2);
 
-        if ($amount > $balance) {
-            return back()->with('error', "Payout amount (৳{$amount}) exceeds available balance (৳{$balance}).");
-        }
+        return DB::transaction(function () use ($id, $amount): RedirectResponse {
+            $partner = Partner::lockForUpdate()->findOrFail($id);
+            $balance = round((float) $partner->balance_commission_tk, 2);
 
-        $partner->update([
-            'withdrawn_commission_tk' => round((float) $partner->withdrawn_commission_tk + $amount, 2),
-            'balance_commission_tk' => max(0.0, round($balance - $amount, 2)),
-        ]);
+            if ($amount > $balance) {
+                return back()->with('error', "Payout amount (৳{$amount}) exceeds available balance (৳{$balance}).");
+            }
 
-        return back()->with('success', "Recorded ৳{$amount} payout for partner {$partner->partner_code}.");
+            $partner->update([
+                'withdrawn_commission_tk' => round((float) $partner->withdrawn_commission_tk + $amount, 2),
+                'balance_commission_tk' => max(0.0, round($balance - $amount, 2)),
+            ]);
+
+            return back()->with('success', "Recorded ৳{$amount} payout for partner {$partner->partner_code}.");
+        });
     }
 
     public function destroy(int $id): RedirectResponse
@@ -141,5 +135,40 @@ class PartnerController extends Controller
         $partner->delete();
 
         return back()->with('success', "Partner {$code} deleted.");
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validatePartner(Request $request, ?Partner $partner = null): array
+    {
+        $uniqueCode = Rule::unique('partners', 'partner_code');
+        $uniqueUser = Rule::unique('partners', 'user_id');
+
+        if ($partner) {
+            $uniqueCode->ignore($partner->id);
+            $uniqueUser->ignore($partner->id);
+        }
+
+        return $request->validate([
+            'user_id' => ['nullable', 'integer', 'exists:users,id', $uniqueUser],
+            'partner_code' => ['required', 'string', 'max:30', $uniqueCode],
+            'total_referrals' => ['required', 'integer', 'min:0'],
+            'active_factories_count' => ['required', 'integer', 'min:0'],
+            'total_commission_tk' => ['required', 'numeric', 'min:0'],
+            'withdrawn_commission_tk' => ['required', 'numeric', 'min:0'],
+            'balance_commission_tk' => ['required', 'numeric', 'min:0'],
+            'payout_method' => ['required', 'string', 'max:30'],
+            'payout_number' => ['nullable', 'string', 'max:30'],
+        ], [
+            'user_id.unique' => 'This user already has a partner record.',
+        ]);
+    }
+
+    private function linkUser(Partner $partner): void
+    {
+        if ($partner->user_id) {
+            User::whereKey($partner->user_id)->update(['partner_code' => $partner->partner_code]);
+        }
     }
 }

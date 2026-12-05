@@ -10,11 +10,17 @@ use App\Models\Factory;
 use App\Models\FactoryAttendance;
 use App\Models\FactoryExpense;
 use App\Models\FactoryMachine;
+use App\Models\MessageThread;
 use App\Models\Party;
 use App\Models\QcInspection;
+use App\Models\StoreIssueLog;
 use App\Models\SubcontractOrder;
+use App\Models\SupplierRfq;
 use App\Models\User;
+use App\Support\FactoryOwnership;
+use App\Support\MachineCatalog;
 use App\Support\PlanCatalog;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -27,6 +33,13 @@ use Throwable;
 
 class FactoryController extends Controller
 {
+    /**
+     * Records that reference a factory by its code instead of its id.
+     *
+     * @var list<class-string<Model>>
+     */
+    private const CODE_KEYED_MODELS = [Bill::class, DeliveryChallan::class, MessageThread::class, SupplierRfq::class];
+
     public function index(Request $request): Response
     {
         $search = trim((string) $request->input('search', ''));
@@ -167,24 +180,19 @@ class FactoryController extends Controller
                 'owner_id' => $validated['owner_id'] ?? null,
                 'billing_cycle' => $validated['billing_cycle'],
                 'qr_sticker_enabled' => $request->boolean('qr_sticker_enabled', true),
-                'last_update_label' => ! empty($validated['last_update_label']) ? $validated['last_update_label'] : 'আজ ২:০০',
-                'yearly_orders_count' => $validated['yearly_orders_count'] ?? 14,
-                'ontime_delivery_pct' => $validated['ontime_delivery_pct'] ?? 93.00,
-                'qc_reject_pct' => $validated['qc_reject_pct'] ?? 0.60,
+                'last_update_label' => ! empty($validated['last_update_label']) ? $validated['last_update_label'] : '—',
+                'yearly_orders_count' => $validated['yearly_orders_count'] ?? 0,
+                'ontime_delivery_pct' => $validated['ontime_delivery_pct'] ?? 0,
+                'qc_reject_pct' => $validated['qc_reject_pct'] ?? 0,
             ]);
 
-            if (! empty($validated['owner_id'])) {
-                User::where('id', $validated['owner_id'])->whereNull('factory_id')->update(['factory_id' => $factory->id]);
-            }
+            FactoryOwnership::sync($factory);
 
             foreach ($validated['machines'] ?? [] as $row) {
                 $knitType = $row['knit_type'] ?? 'c';
                 $dia = $row['dia'] ?? null;
                 $gauge = (int) ($row['gauge'] ?? 24);
-                $specLabel = trim((string) ($row['spec_label'] ?? ''));
-                if ($specLabel === '') {
-                    $specLabel = $knitType === 'f' ? "ফ্ল্যাট · {$gauge}G" : ($dia ? "{$dia}\" × {$gauge}G" : "{$gauge}G");
-                }
+                $specLabel = MachineCatalog::specLabel($knitType, $dia ? (int) $dia : null, $gauge, $row['spec_label'] ?? null);
 
                 $supported = collect(explode(',', (string) ($row['supported_fabrics'] ?? '')))
                     ->map(fn (string $v): string => trim($v))
@@ -193,7 +201,7 @@ class FactoryController extends Controller
                     ->all();
 
                 $factory->factoryMachines()->create([
-                    'code' => trim((string) $row['code']),
+                    'code' => strtoupper(trim((string) $row['code'])),
                     'knit_type' => $knitType,
                     'dia' => $dia,
                     'gauge' => $gauge,
@@ -201,7 +209,8 @@ class FactoryController extends Controller
                     'brand' => $row['brand'] ?? null,
                     'status' => ! empty($row['status']) ? $row['status'] : 'idle',
                     'broadcast_free' => (bool) ($row['broadcast_free'] ?? false),
-                    'daily_capacity_kg' => $row['daily_capacity_kg'] ?? 190,
+                    'free_from' => ! empty($row['broadcast_free']) ? now()->toDateString() : null,
+                    'daily_capacity_kg' => $row['daily_capacity_kg'] ?? MachineCatalog::defaultCapacityKg($knitType),
                     'rate_label' => $row['rate_label'] ?? null,
                     'supported_fabrics_json' => ! empty($supported) ? $supported : null,
                 ]);
@@ -283,7 +292,7 @@ class FactoryController extends Controller
             'employees' => Employee::where('factory_id', $factory->id)
                 ->orderBy('name')
                 ->take(12)
-                ->get(['id', 'employee_type', 'name', 'designation', 'shift', 'machine_assigned', 'daily_wage', 'status']),
+                ->get(['id', 'id_no', 'employee_type', 'name', 'designation', 'shift', 'machine_assigned', 'daily_wage', 'basic_salary', 'status']),
         ];
 
         return Inertia::render('Admin/Factories/Show', [
@@ -330,23 +339,36 @@ class FactoryController extends Controller
             'qc_reject_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
-        $factory->update([
-            'code' => trim($validated['code']),
-            'name' => $validated['name'],
-            'area' => $validated['area'] ?? null,
-            'address' => $validated['address'] ?? null,
-            'phone' => $validated['phone'] ?? null,
-            'total_machines' => $validated['total_machines'],
-            'plan_code' => $validated['plan_code'],
-            'trial_ends_at' => $validated['trial_ends_at'] ?? null,
-            'owner_id' => $validated['owner_id'] ?? null,
-            'billing_cycle' => $validated['billing_cycle'],
-            'qr_sticker_enabled' => $request->boolean('qr_sticker_enabled'),
-            'last_update_label' => ! empty($validated['last_update_label']) ? $validated['last_update_label'] : $factory->last_update_label,
-            'yearly_orders_count' => $validated['yearly_orders_count'] ?? $factory->yearly_orders_count,
-            'ontime_delivery_pct' => $validated['ontime_delivery_pct'] ?? $factory->ontime_delivery_pct,
-            'qc_reject_pct' => $validated['qc_reject_pct'] ?? $factory->qc_reject_pct,
-        ]);
+        $previousCode = $factory->code;
+        $previousOwnerId = $factory->owner_id ? (int) $factory->owner_id : null;
+
+        DB::transaction(function () use ($factory, $validated, $request, $previousCode, $previousOwnerId): void {
+            $factory->update([
+                'code' => trim($validated['code']),
+                'name' => $validated['name'],
+                'area' => $validated['area'] ?? null,
+                'address' => $validated['address'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+                'total_machines' => $validated['total_machines'],
+                'plan_code' => $validated['plan_code'],
+                'trial_ends_at' => $validated['trial_ends_at'] ?? null,
+                'owner_id' => $validated['owner_id'] ?? null,
+                'billing_cycle' => $validated['billing_cycle'],
+                'qr_sticker_enabled' => $request->boolean('qr_sticker_enabled'),
+                'last_update_label' => ! empty($validated['last_update_label']) ? $validated['last_update_label'] : $factory->last_update_label,
+                'yearly_orders_count' => $validated['yearly_orders_count'] ?? $factory->yearly_orders_count,
+                'ontime_delivery_pct' => $validated['ontime_delivery_pct'] ?? $factory->ontime_delivery_pct,
+                'qc_reject_pct' => $validated['qc_reject_pct'] ?? $factory->qc_reject_pct,
+            ]);
+
+            if ($factory->code !== $previousCode) {
+                foreach (self::CODE_KEYED_MODELS as $model) {
+                    $model::query()->where('factory_code', $previousCode)->update(['factory_code' => $factory->code]);
+                }
+            }
+
+            FactoryOwnership::sync($factory, $previousOwnerId);
+        });
 
         return redirect()->route('admin.factories.show', $factory->id)
             ->with('success', "Factory \"{$factory->name}\" updated successfully.");
@@ -388,8 +410,16 @@ class FactoryController extends Controller
         $name = $factory->name;
 
         DB::transaction(function () use ($factory): void {
+            $ownerId = $factory->owner_id ? (int) $factory->owner_id : null;
+
             User::where('factory_id', $factory->id)->update(['factory_id' => null]);
+            StoreIssueLog::where('factory_id', $factory->id)->delete();
+            $factory->storeItems()->delete();
             $factory->delete();
+
+            if ($ownerId) {
+                FactoryOwnership::release($ownerId);
+            }
         });
 
         return redirect()->route('admin.factories.index')
@@ -483,10 +513,14 @@ class FactoryController extends Controller
                     'area' => ($assoc['area'] ?? '') !== '' ? $assoc['area'] : null,
                     'address' => ($assoc['address'] ?? '') !== '' ? $assoc['address'] : null,
                     'phone' => ($assoc['phone'] ?? '') !== '' ? $assoc['phone'] : null,
-                    'total_machines' => max(0, (int) (($assoc['total_machines'] ?? '') !== '' ? $assoc['total_machines'] : 24)),
+                    'total_machines' => max(0, (int) ($assoc['total_machines'] ?? 0)),
                     'plan_code' => ($assoc['plan_code'] ?? '') !== '' ? $assoc['plan_code'] : 'g',
                     'billing_cycle' => in_array($assoc['billing_cycle'] ?? '', ['m', 'y'], true) ? $assoc['billing_cycle'] : 'm',
                     'qr_sticker_enabled' => ($assoc['qr_sticker_enabled'] ?? '1') !== '0',
+                    'last_update_label' => '—',
+                    'yearly_orders_count' => 0,
+                    'ontime_delivery_pct' => 0,
+                    'qc_reject_pct' => 0,
                 ]);
                 $created++;
             } catch (Throwable $e) {
@@ -509,18 +543,16 @@ class FactoryController extends Controller
 
     private function nextFactoryCode(): string
     {
-        $maxNum = Factory::query()
-            ->pluck('code')
-            ->map(function (string $code): int {
-                return preg_match('/^f(\d+)$/i', $code, $m) ? (int) $m[1] : 0;
-            })
-            ->max() ?? 0;
-
-        $candidateNum = $maxNum + 1;
-        while (Factory::where('code', "f{$candidateNum}")->exists()) {
-            $candidateNum++;
+        // Codes still referenced by old documents are skipped, or a new factory would inherit them.
+        $codes = Factory::query()->pluck('code');
+        foreach (self::CODE_KEYED_MODELS as $model) {
+            $codes = $codes->merge($model::query()->distinct()->pluck('factory_code'));
         }
 
-        return "f{$candidateNum}";
+        $maxNum = $codes
+            ->map(fn (?string $code): int => preg_match('/^f(\d+)$/i', (string) $code, $m) ? (int) $m[1] : 0)
+            ->max() ?? 0;
+
+        return 'f'.($maxNum + 1);
     }
 }

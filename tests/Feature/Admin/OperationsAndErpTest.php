@@ -340,6 +340,7 @@ class OperationsAndErpTest extends TestCase
         $this->delete(route('admin.expenses.destroy', $expense->id))->assertRedirect();
 
         $this->post(route('admin.store.items.store'), [
+            'factory_id' => $factory->id,
             'item_code' => 'ST-74',
             'name' => 'Sinkers 24G',
             'category' => 'Needle',
@@ -375,6 +376,7 @@ class OperationsAndErpTest extends TestCase
         $this->assertSame(40, $item->fresh()?->stock_qty);
 
         $this->put(route('admin.store.items.update', $item->id), [
+            'factory_id' => $factory->id,
             'name' => 'Sinkers 24G Groz',
             'category' => 'Needle',
             'unit' => 'pcs',

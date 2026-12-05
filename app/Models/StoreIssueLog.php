@@ -13,6 +13,7 @@ class StoreIssueLog extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'factory_id',
         'item_code',
         'date_label',
         'machine_code',
@@ -30,8 +31,8 @@ class StoreIssueLog extends Model
         ];
     }
 
-    public function item(): BelongsTo
+    public function factory(): BelongsTo
     {
-        return $this->belongsTo(StoreItem::class, 'item_code', 'item_code');
+        return $this->belongsTo(Factory::class, 'factory_id');
     }
 }
