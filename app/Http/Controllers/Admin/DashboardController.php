@@ -42,9 +42,11 @@ class DashboardController extends Controller
 
         $factoriesWithMachineCounts = Factory::query()
             ->withCount('factoryMachines')
-            ->get(['id', 'code', 'plan_code', 'billing_cycle', 'total_machines', 'trial_ends_at']);
+            ->get(['id', 'code', 'name', 'area', 'plan_code', 'billing_cycle', 'total_machines', 'trial_ends_at']);
 
         $estimatedMrr = 0.0;
+        $trialStates = ['active_paid' => 0, 'trialing' => 0, 'expiring' => 0, 'expired' => 0];
+        $needsAttention = [];
         $expiringTrials = 0;
         $overQuotaFactories = 0;
         $planDistribution = ['s' => 0, 'g' => 0, 'p' => 0, 'e' => 0, 'other' => 0];
@@ -52,11 +54,23 @@ class DashboardController extends Controller
         foreach ($factoriesWithMachineCounts as $f) {
             $estimatedMrr += PlanCatalog::monthlyRevenueFor($f);
             $health = PlanCatalog::factoryHealth($f, (int) $f->factory_machines_count);
+            $trialStates[$health['trial_state']]++;
             if ($health['trial_state'] === 'expiring') {
                 $expiringTrials++;
             }
             if ($health['over_quota']) {
                 $overQuotaFactories++;
+            }
+            if ($health['trial_state'] === 'expired' || $health['trial_state'] === 'expiring' || $health['over_quota']) {
+                $needsAttention[] = [
+                    'id' => $f->id,
+                    'code' => $f->code,
+                    'name' => $f->name,
+                    'area' => $f->area,
+                    'state' => $health['trial_state'],
+                    'days_left' => $health['days_left'],
+                    'over_quota' => $health['over_quota'],
+                ];
             }
 
             $planKey = strtolower((string) $f->plan_code);
@@ -98,13 +112,16 @@ class DashboardController extends Controller
             'qr_enabled_factories' => Factory::where('qr_sticker_enabled', true)->count(),
             'configured_machines' => (int) Factory::sum('total_machines'),
             'estimated_mrr_tk' => round($estimatedMrr, 2),
+            'paid_factories' => $trialStates['active_paid'],
+            'trialing_factories' => $trialStates['trialing'] + $trialStates['expiring'],
+            'expired_trials' => $trialStates['expired'],
             'expiring_trials' => $expiringTrials,
             'over_quota_factories' => $overQuotaFactories,
             'plan_distribution' => $planDistribution,
             'total_machines' => FactoryMachine::count(),
             'idle_machines' => FactoryMachine::where('status', 'idle')->count(),
             'running_machines' => FactoryMachine::where('status', 'like', 'run%')->count(),
-            'down_machines' => FactoryMachine::where('status', 'down')->count(),
+            'down_machines' => FactoryMachine::whereIn('status', ['down', 'maint'])->count(),
             'broadcast_free_machines' => FactoryMachine::where('broadcast_free', true)->count(),
             'total_daily_capacity_kg' => (int) FactoryMachine::sum('daily_capacity_kg'),
             'total_posts' => SubcontractPost::count(),
@@ -144,6 +161,15 @@ class DashboardController extends Controller
             'total_expenses_tk' => (float) FactoryExpense::sum('amount_tk'),
         ];
 
+        $monthlyFactories = collect(range(5, 0))->map(function (int $ago): array {
+            $month = now()->startOfMonth()->subMonths($ago);
+
+            return [
+                'label' => $month->format('m/y'),
+                'value' => Factory::whereBetween('created_at', [$month, $month->copy()->endOfMonth()])->count(),
+            ];
+        })->values();
+
         $recentFactories = Factory::query()
             ->with('owner:id,name,phone')
             ->withCount(['factoryMachines', 'users', 'subcontractOrders'])
@@ -172,6 +198,8 @@ class DashboardController extends Controller
 
         return Inertia::render('Admin/Dashboard', [
             'stats' => $stats,
+            'needsAttention' => array_slice($needsAttention, 0, 8),
+            'monthlyFactories' => $monthlyFactories,
             'recentFactories' => $recentFactories,
             'recentPosts' => $recentPosts,
             'recentMachineRequests' => $recentMachineRequests,
