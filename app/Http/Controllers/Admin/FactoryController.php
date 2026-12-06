@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Support\FactoryOwnership;
 use App\Support\MachineCatalog;
 use App\Support\PlanCatalog;
+use App\Support\TenantCounts;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -104,6 +105,7 @@ class FactoryController extends Controller
         ];
 
         return Inertia::render('Admin/Factories/Index', [
+            'tenantCounts' => TenantCounts::all(),
             'factories' => $factories,
             'summary' => $summary,
             'plans' => Factory::query()->whereNotNull('plan_code')->distinct()->orderBy('plan_code')->pluck('plan_code'),

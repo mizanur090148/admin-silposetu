@@ -1,12 +1,14 @@
 import React, { FormEvent, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import TenantTabs, { TenantCounts } from '@/Components/ui/TenantTabs';
 import Pagination from '@/Components/Pagination';
 import { Award, CheckCircle2, PackageSearch, Pencil, Plus, Search, Star, Trash2, X } from 'lucide-react';
 import { PaginatedData, Supplier, UserRef } from '@/types';
 import { SUPPLIER_CATEGORY_LABELS } from '@/utils/labels';
 
 interface Props {
+    tenantCounts: TenantCounts;
     suppliers: PaginatedData<Supplier>;
     counts: {
         total: number;
@@ -23,7 +25,7 @@ interface Props {
     };
 }
 
-export default function Index({ suppliers, counts, users, filters }: Props) {
+export default function Index({ tenantCounts, suppliers, counts, users, filters }: Props) {
     const [search, setSearch] = useState(filters.search || '');
     const [showModal, setShowModal] = useState(false);
     const [editing, setEditing] = useState<Supplier | null>(null);
@@ -109,6 +111,7 @@ export default function Index({ suppliers, counts, users, filters }: Props) {
             <Head title="Suppliers" />
 
             <div className="space-y-6">
+                <TenantTabs active="suppliers" counts={tenantCounts} />
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
                     {[
                         { label: 'Total Suppliers', val: counts.total, cls: 'text-slate-900 dark:text-white' },

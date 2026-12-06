@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Support\TenantCounts;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,7 @@ class SupplierController extends Controller
         ];
 
         return Inertia::render('Admin/Suppliers/Index', [
+            'tenantCounts' => TenantCounts::all(),
             'suppliers' => $suppliers,
             'counts' => $counts,
             'users' => User::orderBy('name')->get(['id', 'name', 'phone', 'role']),

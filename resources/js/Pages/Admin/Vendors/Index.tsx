@@ -1,6 +1,7 @@
 import React, { FormEvent, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import TenantTabs, { TenantCounts } from '@/Components/ui/TenantTabs';
 import Pagination from '@/Components/Pagination';
 import { Building2, CheckCircle2, Pencil, Plus, Search, Store, Trash2, Users, X } from 'lucide-react';
 import { FactoryRef, PaginatedData, UserRef, Vendor } from '@/types';
@@ -41,6 +42,7 @@ interface VendorUserRow {
 }
 
 interface Props {
+    tenantCounts: TenantCounts;
     vendors: PaginatedData<Vendor>;
     vendorParties?: VendorPartyRow[];
     vendorUsers?: VendorUserRow[];
@@ -60,7 +62,7 @@ interface Props {
     };
 }
 
-export default function Index({ vendors, vendorParties = [], vendorUsers = [], existingVendorCodes = [], counts, users, factories, filters }: Props) {
+export default function Index({ tenantCounts, vendors, vendorParties = [], vendorUsers = [], existingVendorCodes = [], counts, users, factories, filters }: Props) {
     const [search, setSearch] = useState(filters.search || '');
     const [showModal, setShowModal] = useState(false);
     const [editing, setEditing] = useState<Vendor | null>(null);
@@ -189,6 +191,7 @@ export default function Index({ vendors, vendorParties = [], vendorUsers = [], e
             <Head title="Vendors" />
 
             <div className="space-y-6">
+                <TenantTabs active="vendors" counts={tenantCounts} />
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3">
                         <p className="text-[11px] text-slate-500">Directory Profiles</p>

@@ -8,6 +8,7 @@ use App\Models\Party;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Support\Phone;
+use App\Support\TenantCounts;
 use App\Support\VendorAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,6 +85,7 @@ class VendorController extends Controller
         ];
 
         return Inertia::render('Admin/Vendors/Index', [
+            'tenantCounts' => TenantCounts::all(),
             'vendors' => $vendors,
             'vendorParties' => $vendorParties,
             'vendorUsers' => $vendorUsers,
