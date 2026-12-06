@@ -205,4 +205,18 @@ class KnitKhataSyncTest extends TestCase
         $this->get(route('admin.factories.create'))
             ->assertInertia(fn (Assert $page) => $page->where('suggestedCode', 'f13'));
     }
+
+    public function test_admin_can_change_a_factory_plan_and_billing_cycle(): void
+    {
+        $factory = Factory::factory()->create(['plan_code' => 'g', 'billing_cycle' => 'm']);
+
+        $this->post(route('admin.factories.plan', $factory->id), ['plan_code' => 'p', 'billing_cycle' => 'y'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('p', $factory->fresh()?->plan_code);
+        $this->assertSame('y', $factory->fresh()?->billing_cycle);
+
+        $this->post(route('admin.factories.plan', $factory->id), ['plan_code' => 'x', 'billing_cycle' => 'm'])
+            ->assertSessionHasErrors('plan_code');
+    }
 }

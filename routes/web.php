@@ -177,6 +177,7 @@ Route::middleware(['auth', 'admin'])->group(function (): void {
     Route::get('/factories/{id}/edit', [FactoryController::class, 'edit'])->whereNumber('id')->name('admin.factories.edit');
     Route::match(['put', 'post'], '/factories/{id}', [FactoryController::class, 'update'])->whereNumber('id')->name('admin.factories.update');
     Route::post('/factories/{id}/toggle-qr', [FactoryController::class, 'toggleQrSticker'])->whereNumber('id')->name('admin.factories.toggleQr');
+    Route::post('/factories/{id}/plan', [FactoryController::class, 'updatePlan'])->whereNumber('id')->name('admin.factories.plan');
     Route::post('/factories/{id}/extend-trial', [FactoryController::class, 'extendTrial'])->whereNumber('id')->name('admin.factories.extendTrial');
     Route::delete('/factories/{id}', [FactoryController::class, 'destroy'])->whereNumber('id')->name('admin.factories.destroy');
 

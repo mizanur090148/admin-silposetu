@@ -386,6 +386,20 @@ class FactoryController extends Controller
         return back()->with('success', "QR sticker feature {$state} for \"{$factory->name}\".");
     }
 
+    public function updatePlan(Request $request, int $id): RedirectResponse
+    {
+        $factory = Factory::findOrFail($id);
+
+        $validated = $request->validate([
+            'plan_code' => ['required', 'string', Rule::in(['free', 's', 'g', 'p', 'e'])],
+            'billing_cycle' => ['required', 'string', Rule::in(['m', 'y'])],
+        ]);
+
+        $factory->update($validated);
+
+        return back()->with('success', "Plan of \"{$factory->name}\" changed to ".PlanCatalog::get($factory->plan_code)['name'].'.');
+    }
+
     public function extendTrial(Request $request, int $id): RedirectResponse
     {
         $factory = Factory::findOrFail($id);
