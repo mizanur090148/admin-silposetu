@@ -19,6 +19,11 @@ class AdminAccess
         'erp' => 'ফ্যাক্টরির ডেটা (ERP)',
         'market' => 'মার্কেটপ্লেস, বিজ্ঞাপন ও চাকরি',
         'partners' => 'পার্টনার ও কমিশন',
+        'billing' => 'সাবস্ক্রিপশন ও পেমেন্ট',
+        'support' => 'সাপোর্ট টিকিট',
+        'comms' => 'ঘোষণা',
+        'master' => 'মাস্টার ডেটা',
+        'system' => 'সিস্টেম',
         'team' => 'অ্যাডমিন টিম',
         'security' => 'নিরাপত্তা ও অডিট লগ',
     ];
@@ -29,23 +34,23 @@ class AdminAccess
     public const ROLES = [
         'super' => [
             'name' => 'সুপার অ্যাডমিন',
-            'permissions' => ['dash' => 'edit', 'tenants' => 'edit', 'erp' => 'edit', 'market' => 'edit', 'partners' => 'edit', 'team' => 'edit', 'security' => 'edit'],
+            'permissions' => ['dash' => 'edit', 'tenants' => 'edit', 'erp' => 'edit', 'market' => 'edit', 'partners' => 'edit', 'billing' => 'edit', 'support' => 'edit', 'comms' => 'edit', 'master' => 'edit', 'system' => 'edit', 'team' => 'edit', 'security' => 'edit'],
         ],
         'ops' => [
             'name' => 'অপারেশন ম্যানেজার',
-            'permissions' => ['dash' => 'view', 'tenants' => 'edit', 'erp' => 'edit', 'market' => 'edit', 'partners' => 'view', 'team' => 'none', 'security' => 'view'],
+            'permissions' => ['dash' => 'view', 'tenants' => 'edit', 'erp' => 'edit', 'market' => 'edit', 'partners' => 'view', 'billing' => 'view', 'support' => 'edit', 'comms' => 'edit', 'master' => 'edit', 'system' => 'view', 'team' => 'none', 'security' => 'view'],
         ],
         'acc' => [
             'name' => 'অ্যাকাউন্টস',
-            'permissions' => ['dash' => 'view', 'tenants' => 'view', 'erp' => 'view', 'market' => 'none', 'partners' => 'edit', 'team' => 'none', 'security' => 'none'],
+            'permissions' => ['dash' => 'view', 'tenants' => 'view', 'erp' => 'view', 'market' => 'none', 'partners' => 'edit', 'billing' => 'edit', 'support' => 'view', 'comms' => 'none', 'master' => 'none', 'system' => 'none', 'team' => 'none', 'security' => 'none'],
         ],
         'sup' => [
             'name' => 'সাপোর্ট',
-            'permissions' => ['dash' => 'view', 'tenants' => 'view', 'erp' => 'view', 'market' => 'view', 'partners' => 'none', 'team' => 'none', 'security' => 'none'],
+            'permissions' => ['dash' => 'view', 'tenants' => 'view', 'erp' => 'view', 'market' => 'view', 'partners' => 'none', 'billing' => 'view', 'support' => 'edit', 'comms' => 'view', 'master' => 'none', 'system' => 'none', 'team' => 'none', 'security' => 'none'],
         ],
         'modr' => [
             'name' => 'কনটেন্ট মডারেটর',
-            'permissions' => ['dash' => 'view', 'tenants' => 'none', 'erp' => 'none', 'market' => 'edit', 'partners' => 'none', 'team' => 'none', 'security' => 'none'],
+            'permissions' => ['dash' => 'view', 'tenants' => 'none', 'erp' => 'none', 'market' => 'edit', 'partners' => 'none', 'billing' => 'none', 'support' => 'view', 'comms' => 'none', 'master' => 'edit', 'system' => 'none', 'team' => 'none', 'security' => 'none'],
         ],
     ];
 

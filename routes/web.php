@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdvertisementController;
+use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BillingController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -9,13 +10,17 @@ use App\Http\Controllers\Admin\FactoryMachineController;
 use App\Http\Controllers\Admin\FloorErpController;
 use App\Http\Controllers\Admin\FreeMachineRequestController;
 use App\Http\Controllers\Admin\JobListingController;
+use App\Http\Controllers\Admin\MasterDataController;
 use App\Http\Controllers\Admin\MessageThreadController;
 use App\Http\Controllers\Admin\PartnerController;
+use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PostController;
 use App\Http\Controllers\Admin\SecurityController;
 use App\Http\Controllers\Admin\SubcontractOrderController;
 use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\SupplierRfqController;
+use App\Http\Controllers\Admin\SupportTicketController;
+use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeamController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VendorController;
@@ -216,5 +221,35 @@ Route::middleware(['auth', 'admin', 'admin.audit'])->group(function (): void {
 
     Route::middleware('admin.module:security')->group(function (): void {
         Route::get('/security', [SecurityController::class, 'index'])->name('admin.security.index');
+    });
+
+    Route::middleware('admin.module:billing')->group(function (): void {
+        Route::get('/subscriptions', [PaymentController::class, 'index'])->name('admin.subscriptions.index');
+        Route::post('/subscriptions/payments', [PaymentController::class, 'store'])->name('admin.subscriptions.payments.store');
+        Route::post('/subscriptions/payments/{id}/verify', [PaymentController::class, 'verify'])->whereNumber('id')->name('admin.subscriptions.payments.verify');
+    });
+
+    Route::middleware('admin.module:support')->group(function (): void {
+        Route::get('/support', [SupportTicketController::class, 'index'])->name('admin.support.index');
+        Route::post('/support', [SupportTicketController::class, 'store'])->name('admin.support.store');
+        Route::get('/support/{id}', [SupportTicketController::class, 'show'])->whereNumber('id')->name('admin.support.show');
+        Route::post('/support/{id}/reply', [SupportTicketController::class, 'reply'])->whereNumber('id')->name('admin.support.reply');
+        Route::post('/support/{id}/close', [SupportTicketController::class, 'close'])->whereNumber('id')->name('admin.support.close');
+    });
+
+    Route::middleware('admin.module:comms')->group(function (): void {
+        Route::get('/announcements', [AnnouncementController::class, 'index'])->name('admin.announcements.index');
+        Route::post('/announcements', [AnnouncementController::class, 'store'])->name('admin.announcements.store');
+    });
+
+    Route::middleware('admin.module:master')->group(function (): void {
+        Route::get('/master-data', [MasterDataController::class, 'index'])->name('admin.master-data.index');
+        Route::post('/master-data', [MasterDataController::class, 'store'])->name('admin.master-data.store');
+        Route::delete('/master-data/{id}', [MasterDataController::class, 'destroy'])->whereNumber('id')->name('admin.master-data.destroy');
+    });
+
+    Route::middleware('admin.module:system')->group(function (): void {
+        Route::get('/system', [SystemController::class, 'index'])->name('admin.system.index');
+        Route::put('/system', [SystemController::class, 'update'])->name('admin.system.update');
     });
 });

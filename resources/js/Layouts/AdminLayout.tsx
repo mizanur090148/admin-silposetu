@@ -25,6 +25,11 @@ import {
     ClipboardList,
     ClipboardCheck,
     UserCheck,
+    Bell,
+    CreditCard,
+    LifeBuoy,
+    ListChecks,
+    Settings2,
     ShieldCheck,
     UsersRound,
     type LucideIcon,
@@ -99,6 +104,8 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                 { label: 'ভেন্ডর', module: 'tenants', href: route('admin.vendors.index'), active: currentUrl.startsWith('/vendors'), icon: Store },
                 { label: 'সাপ্লায়ার', module: 'tenants', href: route('admin.suppliers.index'), active: currentUrl.startsWith('/suppliers'), icon: PackageCheck },
                 { label: 'ইউজার ও অ্যাকাউন্ট', module: 'tenants', href: route('admin.users.index'), active: currentUrl.startsWith('/users'), icon: Users },
+                { module: 'billing', label: 'সাবস্ক্রিপশন ও পেমেন্ট', href: route('admin.subscriptions.index'), active: currentUrl.startsWith('/subscriptions'), icon: CreditCard },
+                { module: 'support', label: 'সাপোর্ট টিকিট', href: route('admin.support.index'), active: currentUrl.startsWith('/support'), icon: LifeBuoy },
             ],
         },
         {
@@ -110,6 +117,7 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                 { label: 'সাব-কন্ট্রাক্ট পোস্ট', module: 'market', href: route('admin.posts.index'), active: currentUrl.startsWith('/posts'), icon: Briefcase },
                 { label: 'খালি মেশিনের অনুরোধ', module: 'market', href: route('admin.free-machine-requests.index'), active: currentUrl.startsWith('/free-machine-requests'), icon: Radio, badge: badges?.newMachineRequests || 0 },
                 { label: 'সাপ্লায়ার RFQ', module: 'market', href: route('admin.supplier-rfqs.index'), active: currentUrl.startsWith('/supplier-rfqs'), icon: FileSpreadsheet, badge: badges?.newRfqs || 0 },
+                { module: 'comms', label: 'ঘোষণা', href: route('admin.announcements.index'), active: currentUrl.startsWith('/announcements'), icon: Bell },
             ],
         },
         {
@@ -127,6 +135,8 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
             title: 'কনফিগারেশন',
             items: [
                 { module: 'team', label: 'অ্যাডমিন টিম ও অনুমতি', href: route('admin.team.index'), active: currentUrl.startsWith('/team'), icon: UsersRound },
+                { module: 'master', label: 'মাস্টার ডেটা', href: route('admin.master-data.index'), active: currentUrl.startsWith('/master-data'), icon: ListChecks },
+                { module: 'system', label: 'সিস্টেম', href: route('admin.system.index'), active: currentUrl.startsWith('/system'), icon: Settings2 },
                 { module: 'security', label: 'নিরাপত্তা ও অডিট লগ', href: route('admin.security.index'), active: currentUrl.startsWith('/security'), icon: ShieldCheck },
             ],
         },
