@@ -45,8 +45,8 @@ export const PLAN_META: Record<
         code: 'p',
         name: 'Pro',
         bnName: 'প্রো',
-        maxMachines: 60,
-        monthlyTk: 2500,
+        maxMachines: 50,
+        monthlyTk: 2000,
         badgeClass: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300',
     },
     e: {
@@ -54,7 +54,7 @@ export const PLAN_META: Record<
         name: 'Enterprise',
         bnName: 'এন্টারপ্রাইজ',
         maxMachines: null,
-        monthlyTk: 4000,
+        monthlyTk: 2500,
         badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
     },
     free: {

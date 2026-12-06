@@ -9,7 +9,8 @@ use Illuminate\Support\Carbon;
 class PlanCatalog
 {
     /**
-     * Subscription tiers aligned with the KnitKhata / SilpoSetu platform.
+     * Subscription tiers from the KnitKhata control panel design: 10, 25, 50 and unlimited
+     * machines. Annual billing is the monthly price for 12 months less 10%.
      *
      * @var array<string, array{code: string, name: string, bn_name: string, max_machines: int|null, monthly_tk: int, annual_tk: int}>
      */
@@ -20,7 +21,7 @@ class PlanCatalog
             'bn_name' => 'স্টার্টার',
             'max_machines' => 10,
             'monthly_tk' => 1000,
-            'annual_tk' => 10000,
+            'annual_tk' => 10800,
         ],
         'g' => [
             'code' => 'g',
@@ -28,23 +29,23 @@ class PlanCatalog
             'bn_name' => 'গ্রোথ',
             'max_machines' => 25,
             'monthly_tk' => 1500,
-            'annual_tk' => 15000,
+            'annual_tk' => 16200,
         ],
         'p' => [
             'code' => 'p',
             'name' => 'Pro',
             'bn_name' => 'প্রো',
-            'max_machines' => 60,
-            'monthly_tk' => 2500,
-            'annual_tk' => 25000,
+            'max_machines' => 50,
+            'monthly_tk' => 2000,
+            'annual_tk' => 21600,
         ],
         'e' => [
             'code' => 'e',
             'name' => 'Enterprise',
             'bn_name' => 'এন্টারপ্রাইজ',
             'max_machines' => null,
-            'monthly_tk' => 4000,
-            'annual_tk' => 40000,
+            'monthly_tk' => 2500,
+            'annual_tk' => 27000,
         ],
         'free' => [
             'code' => 'free',

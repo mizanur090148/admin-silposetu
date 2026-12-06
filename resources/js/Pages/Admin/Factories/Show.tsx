@@ -567,7 +567,7 @@ export default function Show({ factory, erpOverview }: Props) {
                                         <option value="free">ফ্রি (৫ মেশিন)</option>
                                         <option value="s">স্টার্টার (১০ মেশিন)</option>
                                         <option value="g">গ্রোথ (২৫ মেশিন)</option>
-                                        <option value="p">প্রো (৬০ মেশিন)</option>
+                                        <option value="p">প্রো (৫০ মেশিন)</option>
                                         <option value="e">এন্টারপ্রাইজ (সীমা নেই)</option>
                                     </select>
                                 </label>
