@@ -25,6 +25,7 @@ import {
     ClipboardList,
     ClipboardCheck,
     UserCheck,
+    type LucideIcon,
 } from 'lucide-react';
 import { PageProps } from '@/types';
 
@@ -36,7 +37,7 @@ interface NavItem {
     label: string;
     href: string;
     active: boolean;
-    icon: React.ComponentType<{ className?: string }>;
+    icon: LucideIcon;
     badge?: number;
 }
 
@@ -88,183 +89,110 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
 
     const navGroups: NavGroup[] = [
         {
-            title: 'Overview',
+            title: 'প্রতিদিনের কাজ',
             items: [
-                {
-                    label: 'Dashboard',
-                    href: route('admin.dashboard'),
-                    active: currentUrl === '/' || currentUrl.startsWith('/dashboard'),
-                    icon: LayoutDashboard,
-                },
+                { label: 'ড্যাশবোর্ড', href: route('admin.dashboard'), active: currentUrl === '/' || currentUrl.startsWith('/dashboard'), icon: LayoutDashboard },
+                { label: 'ফ্যাক্টরি', href: route('admin.factories.index'), active: currentUrl.startsWith('/factories'), icon: Building2 },
+                { label: 'ভেন্ডর', href: route('admin.vendors.index'), active: currentUrl.startsWith('/vendors'), icon: Store },
+                { label: 'সাপ্লায়ার', href: route('admin.suppliers.index'), active: currentUrl.startsWith('/suppliers'), icon: PackageCheck },
+                { label: 'ইউজার ও অ্যাকাউন্ট', href: route('admin.users.index'), active: currentUrl.startsWith('/users'), icon: Users },
             ],
         },
         {
-            title: 'Operations & ERP',
+            title: 'ব্যবসা',
             items: [
-                {
-                    label: 'Subcontract Orders',
-                    href: route('admin.orders.index'),
-                    active: currentUrl.startsWith('/orders'),
-                    icon: ClipboardList,
-                },
-                {
-                    label: 'Floor Production & QC',
-                    href: route('admin.floor-erp.index'),
-                    active: currentUrl.startsWith('/floor-erp'),
-                    icon: ClipboardCheck,
-                    badge: badges?.pendingQc || 0,
-                },
-                {
-                    label: 'Billing & Expenses',
-                    href: route('admin.bills.index'),
-                    active: currentUrl.startsWith('/billing'),
-                    icon: Receipt,
-                },
-                {
-                    label: 'Staff & Attendance',
-                    href: route('admin.workforce.index'),
-                    active: currentUrl.startsWith('/workforce'),
-                    icon: UserCheck,
-                },
-                {
-                    label: 'Order Threads',
-                    href: route('admin.threads.index'),
-                    active: currentUrl.startsWith('/threads'),
-                    icon: MessageSquareText,
-                    badge: badges?.unreadThreads || 0,
-                },
+                { label: 'পার্টনার ও কমিশন', href: route('admin.partners.index'), active: currentUrl.startsWith('/partners'), icon: Handshake },
+                { label: 'বিজ্ঞাপন', href: route('admin.advertisements.index'), active: currentUrl.startsWith('/advertisements'), icon: Megaphone, badge: badges?.pendingAds || 0 },
+                { label: 'চাকরির বোর্ড', href: route('admin.jobs.index'), active: currentUrl.startsWith('/jobs'), icon: UserSearch },
+                { label: 'সাব-কন্ট্রাক্ট পোস্ট', href: route('admin.posts.index'), active: currentUrl.startsWith('/posts'), icon: Briefcase },
+                { label: 'খালি মেশিনের অনুরোধ', href: route('admin.free-machine-requests.index'), active: currentUrl.startsWith('/free-machine-requests'), icon: Radio, badge: badges?.newMachineRequests || 0 },
+                { label: 'সাপ্লায়ার RFQ', href: route('admin.supplier-rfqs.index'), active: currentUrl.startsWith('/supplier-rfqs'), icon: FileSpreadsheet, badge: badges?.newRfqs || 0 },
             ],
         },
         {
-            title: 'Subcontract Marketplace',
+            title: 'ফ্যাক্টরির ডেটা',
             items: [
-                {
-                    label: 'Subcontract Posts',
-                    href: route('admin.posts.index'),
-                    active: currentUrl.startsWith('/posts'),
-                    icon: Briefcase,
-                },
-                {
-                    label: 'Free Machine Requests',
-                    href: route('admin.free-machine-requests.index'),
-                    active: currentUrl.startsWith('/free-machine-requests'),
-                    icon: Radio,
-                    badge: badges?.newMachineRequests || 0,
-                },
-            ],
-        },
-        {
-            title: 'Directory & Ecosystem',
-            items: [
-                {
-                    label: 'Suppliers',
-                    href: route('admin.suppliers.index'),
-                    active: currentUrl.startsWith('/suppliers'),
-                    icon: PackageCheck,
-                },
-                {
-                    label: 'Supplier RFQs',
-                    href: route('admin.supplier-rfqs.index'),
-                    active: currentUrl.startsWith('/supplier-rfqs'),
-                    icon: FileSpreadsheet,
-                    badge: badges?.newRfqs || 0,
-                },
-                {
-                    label: 'Vendors',
-                    href: route('admin.vendors.index'),
-                    active: currentUrl.startsWith('/vendors'),
-                    icon: Store,
-                },
-                {
-                    label: 'Partners',
-                    href: route('admin.partners.index'),
-                    active: currentUrl.startsWith('/partners'),
-                    icon: Handshake,
-                },
-            ],
-        },
-        {
-            title: 'Growth & Hiring',
-            items: [
-                {
-                    label: 'Advertisements',
-                    href: route('admin.advertisements.index'),
-                    active: currentUrl.startsWith('/advertisements'),
-                    icon: Megaphone,
-                    badge: badges?.pendingAds || 0,
-                },
-                {
-                    label: 'Job Board',
-                    href: route('admin.jobs.index'),
-                    active: currentUrl.startsWith('/jobs'),
-                    icon: UserSearch,
-                },
-            ],
-        },
-        {
-            title: 'Users & Factories',
-            items: [
-                {
-                    label: 'Users & Accounts',
-                    href: route('admin.users.index'),
-                    active: currentUrl.startsWith('/users'),
-                    icon: Users,
-                },
-                {
-                    label: 'Factories',
-                    href: route('admin.factories.index'),
-                    active: currentUrl.startsWith('/factories'),
-                    icon: Building2,
-                },
-                {
-                    label: 'Factory Machines',
-                    href: route('admin.factory-machines.index'),
-                    active: currentUrl.startsWith('/factory-machines'),
-                    icon: Cpu,
-                },
+                { label: 'সাবকন্ট্রাক্ট অর্ডার', href: route('admin.orders.index'), active: currentUrl.startsWith('/orders'), icon: ClipboardList },
+                { label: 'ফ্লোর প্রোডাকশন ও QC', href: route('admin.floor-erp.index'), active: currentUrl.startsWith('/floor-erp'), icon: ClipboardCheck, badge: badges?.pendingQc || 0 },
+                { label: 'বিলিং, খরচ ও স্টোর', href: route('admin.bills.index'), active: currentUrl.startsWith('/billing'), icon: Receipt },
+                { label: 'স্টাফ ও হাজিরা', href: route('admin.workforce.index'), active: currentUrl.startsWith('/workforce'), icon: UserCheck },
+                { label: 'অর্ডার থ্রেড', href: route('admin.threads.index'), active: currentUrl.startsWith('/threads'), icon: MessageSquareText, badge: badges?.unreadThreads || 0 },
+                { label: 'ফ্যাক্টরির মেশিন', href: route('admin.factory-machines.index'), active: currentUrl.startsWith('/factory-machines'), icon: Cpu },
             ],
         },
     ];
 
+    const initial = auth.user?.name?.charAt(0).toUpperCase() || 'A';
+
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex font-sans">
-            {sidebarOpen && (
-                <div
-                    className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm lg:hidden"
-                    onClick={() => setSidebarOpen(false)}
-                />
-            )}
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans">
+            <header className="sticky top-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+                <button
+                    onClick={() => setSidebarOpen(true)}
+                    aria-label="মেনু খুলুন"
+                    className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white lg:hidden"
+                >
+                    <Menu className="h-5 w-5" />
+                </button>
 
-            <aside
-                className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 dark:bg-slate-900 text-slate-100 flex flex-col border-r border-slate-800 transform transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-auto ${
-                    sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-                }`}
-            >
-                <div className="h-16 flex items-center justify-between px-5 border-b border-slate-800 shrink-0">
-                    <Link href={route('admin.dashboard')} className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-blue-500/20">
-                            S
-                        </div>
-                        <div className="flex flex-col">
-                            <span className="font-bold text-sm tracking-tight text-white">ShilpoSetu</span>
-                            <span className="text-[10px] uppercase tracking-wider text-blue-400 font-semibold">Admin Portal</span>
-                        </div>
-                    </Link>
+                <Link href={route('admin.dashboard')} className="flex items-center gap-2.5">
+                    <span className="grid h-[34px] w-[34px] place-items-center rounded-[9px] bg-brand">
+                        <Cpu className="h-[18px] w-[18px] text-white" />
+                    </span>
+                    <span className="leading-tight">
+                        <b className="block font-display text-xl font-normal">নিটখাতা</b>
+                        <small className="block text-xs text-slate-500">কন্ট্রোল প্যানেল</small>
+                    </span>
+                </Link>
+
+                {title && (
+                    <h1 className="hidden border-l border-slate-200 pl-4 text-base font-normal text-slate-500 dark:border-slate-700 md:block">{title}</h1>
+                )}
+
+                <div className="ml-auto flex items-center gap-2">
                     <button
-                        onClick={() => setSidebarOpen(false)}
-                        className="p-1 text-slate-400 hover:text-white lg:hidden"
+                        onClick={toggleTheme}
+                        aria-label="থিম বদলান"
+                        className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
                     >
-                        <X className="w-5 h-5" />
+                        {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                     </button>
+                    <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100 py-1 pl-1 pr-3 dark:border-slate-700 dark:bg-slate-800">
+                        <span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-xs font-bold text-white">{initial}</span>
+                        <span className="hidden max-w-[160px] truncate text-sm sm:block">{auth.user?.name}</span>
+                    </div>
+                    <form onSubmit={handleLogout}>
+                        <button
+                            type="submit"
+                            title="লগ আউট"
+                            aria-label="লগ আউট"
+                            className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/40"
+                        >
+                            <LogOut className="h-4 w-4" />
+                        </button>
+                    </form>
                 </div>
+            </header>
 
-                <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
+            {sidebarOpen && <div className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm lg:hidden" onClick={() => setSidebarOpen(false)} />}
+
+            <div className="lg:grid lg:grid-cols-[230px_minmax(0,1fr)]">
+                <nav
+                    className={`fixed inset-y-0 left-0 z-50 w-64 transform overflow-y-auto border-r border-slate-200 bg-white px-2.5 pb-6 pt-2 transition-transform duration-200 dark:border-slate-800 dark:bg-slate-900 lg:sticky lg:top-[53px] lg:z-20 lg:h-[calc(100vh-53px)] lg:w-auto lg:translate-x-0 ${
+                        sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+                    }`}
+                >
+                    <div className="flex items-center justify-between px-2 py-2 lg:hidden">
+                        <span className="font-display text-lg">নিটখাতা</span>
+                        <button onClick={() => setSidebarOpen(false)} aria-label="মেনু বন্ধ করুন" className="p-1 text-slate-500">
+                            <X className="h-5 w-5" />
+                        </button>
+                    </div>
+
                     {navGroups.map((group) => (
                         <div key={group.title}>
-                            <div className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                                {group.title}
-                            </div>
-                            <div className="space-y-1">
+                            <div className="nav-group">{group.title}</div>
+                            <div className="space-y-0.5">
                                 {group.items.map((item) => {
                                     const Icon = item.icon;
                                     return (
@@ -272,20 +200,14 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                                             key={item.href}
                                             href={item.href}
                                             onClick={() => setSidebarOpen(false)}
-                                            className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                                                item.active
-                                                    ? 'bg-blue-600 text-white shadow-sm'
-                                                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                                            }`}
+                                            className={`nav-item ${item.active ? 'nav-item-active' : ''}`}
                                         >
                                             <span className="flex items-center gap-2.5 truncate">
-                                                <Icon className="w-4 h-4 shrink-0" />
+                                                <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.7} />
                                                 <span className="truncate">{item.label}</span>
                                             </span>
                                             {item.badge !== undefined && item.badge > 0 && (
-                                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-slate-950">
-                                                    {item.badge}
-                                                </span>
+                                                <span className="rounded-full bg-amber-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-950">{item.badge}</span>
                                             )}
                                         </Link>
                                     );
@@ -295,74 +217,32 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                     ))}
                 </nav>
 
-                <div className="p-3 border-t border-slate-800 shrink-0">
-                    <div className="flex items-center gap-3 px-2 py-2 rounded-lg bg-slate-800/60">
-                        <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white shrink-0">
-                            {auth.user?.name?.charAt(0).toUpperCase() || 'A'}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold text-white truncate">{auth.user?.name}</p>
-                            <p className="text-[11px] text-slate-400 truncate">{auth.user?.email || auth.user?.phone}</p>
-                        </div>
-                        <form onSubmit={handleLogout}>
-                            <button
-                                type="submit"
-                                title="Log Out"
-                                className="p-1.5 text-slate-400 hover:text-rose-400 rounded-md hover:bg-slate-700/60 transition-colors"
+                <div className="min-w-0">
+                    {toast && (
+                        <div className="fixed bottom-4 right-4 z-50 max-w-md">
+                            <div
+                                role="status"
+                                className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-card ${
+                                    toast.type === 'success'
+                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-200'
+                                        : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/90 dark:text-rose-200'
+                                }`}
                             >
-                                <LogOut className="w-4 h-4" />
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            </aside>
-
-            <div className="flex-1 flex flex-col min-w-0">
-                <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between shrink-0 sticky top-0 z-30">
-                    <div className="flex items-center gap-3">
-                        <button
-                            onClick={() => setSidebarOpen(true)}
-                            className="p-2 text-slate-500 hover:text-slate-800 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden"
-                        >
-                            <Menu className="w-5 h-5" />
-                        </button>
-                        {title && <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">{title}</h1>}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <button
-                            onClick={toggleTheme}
-                            aria-label="Toggle theme"
-                            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                        >
-                            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                        </button>
-                    </div>
-                </header>
-
-                {toast && (
-                    <div className="fixed bottom-4 right-4 z-50 max-w-md animate-in fade-in slide-in-from-bottom-2">
-                        <div
-                            className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium ${
-                                toast.type === 'success'
-                                    ? 'bg-emerald-50 dark:bg-emerald-950/90 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
-                                    : 'bg-rose-50 dark:bg-rose-950/90 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
-                            }`}
-                        >
-                            {toast.type === 'success' ? (
-                                <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
-                            ) : (
-                                <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" />
-                            )}
-                            <span className="flex-1">{toast.message}</span>
-                            <button onClick={() => setToast(null)} className="text-current opacity-70 hover:opacity-100">
-                                <X className="w-4 h-4" />
-                            </button>
+                                {toast.type === 'success' ? (
+                                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
+                                ) : (
+                                    <AlertCircle className="h-5 w-5 shrink-0 text-rose-500" />
+                                )}
+                                <span className="flex-1">{toast.message}</span>
+                                <button onClick={() => setToast(null)} aria-label="বন্ধ করুন" className="text-current opacity-70 hover:opacity-100">
+                                    <X className="h-4 w-4" />
+                                </button>
+                            </div>
                         </div>
-                    </div>
-                )}
+                    )}
 
-                <main className="flex-1 p-4 sm:p-6 overflow-x-hidden">{children}</main>
+                    <main className="overflow-x-hidden px-4 pb-14 pt-5 sm:px-6">{children}</main>
+                </div>
             </div>
         </div>
     );

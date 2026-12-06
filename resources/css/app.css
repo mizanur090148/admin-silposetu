@@ -1,3 +1,43 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    html {
+        color-scheme: light;
+    }
+
+    html.dark {
+        color-scheme: dark;
+    }
+
+    h1,
+    h2 {
+        font-family: theme('fontFamily.display');
+        font-weight: 400;
+        text-wrap: balance;
+    }
+
+    :focus-visible {
+        outline: 2px solid theme('colors.blue.600');
+        outline-offset: 2px;
+    }
+
+    .dark :focus-visible {
+        outline-color: theme('colors.blue.400');
+    }
+}
+
+@layer components {
+    .nav-group {
+        @apply px-2.5 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500;
+    }
+
+    .nav-item {
+        @apply flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-900 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800;
+    }
+
+    .nav-item-active {
+        @apply bg-brand font-semibold text-white shadow-accent hover:bg-brand hover:text-white dark:text-white;
+    }
+}
