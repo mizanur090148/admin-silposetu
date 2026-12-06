@@ -7,6 +7,7 @@ use App\Models\FreeMachineRequest;
 use App\Models\MessageThread;
 use App\Models\QcInspection;
 use App\Models\SupplierRfq;
+use App\Support\AdminAccess;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -39,6 +40,7 @@ class HandleInertiaRequests extends Middleware
                     'phone' => $user->phone,
                     'email' => $user->email,
                     'role' => $user->role,
+                    'admin_role' => $user->role === 'admin' ? AdminAccess::roleKey($user) : null,
                     'designation' => $user->designation,
                     'organization_name' => $user->organization_name,
                     'is_active' => $user->is_active,
@@ -46,6 +48,7 @@ class HandleInertiaRequests extends Middleware
                     'billing_cycle' => $user->billing_cycle,
                 ] : null,
             ],
+            'permissions' => $isAdmin ? AdminAccess::permissionsFor($user) : [],
             'badges' => $isAdmin ? [
                 'newMachineRequests' => fn (): int => FreeMachineRequest::where('status', 'new')->count(),
                 'newRfqs' => fn (): int => SupplierRfq::where('status', 'new')->count(),

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +30,8 @@ class AuthController extends Controller
         ]);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            Audit::record(null, 'ভুল ইমেইল বা পাসওয়ার্ড', $credentials['email'], 'login_failed', $request);
+
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
             ]);
@@ -53,6 +56,7 @@ class AuthController extends Controller
         }
 
         $user->update(['last_login_label' => now()->format('d M Y, h:i A')]);
+        Audit::record($user, 'লগইন', null, 'login', $request);
         $request->session()->regenerate();
 
         return redirect()->intended(route('admin.dashboard'));

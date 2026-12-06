@@ -2,7 +2,9 @@
 
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureAdminModuleAccess;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RecordAdminAudit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -26,6 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'admin' => EnsureAdmin::class,
+            'admin.module' => EnsureAdminModuleAccess::class,
+            'admin.audit' => RecordAdminAudit::class,
             'account.active' => EnsureAccountIsActive::class,
         ]);
     })

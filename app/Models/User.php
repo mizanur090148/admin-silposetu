@@ -27,6 +27,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'admin_role',
         'designation',
         'organization_name',
         'factory_id',

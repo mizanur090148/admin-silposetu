@@ -645,6 +645,7 @@ export type PageProps<T extends Record<string, unknown> = Record<string, unknown
             phone: string;
             email: string | null;
             role: UserRole;
+            admin_role?: string | null;
             designation: string | null;
             organization_name: string | null;
             is_active: boolean;
@@ -652,6 +653,7 @@ export type PageProps<T extends Record<string, unknown> = Record<string, unknown
             billing_cycle: BillingCycle;
         } | null;
     };
+    permissions?: Record<string, 'none' | 'view' | 'edit'>;
     badges?: {
         newMachineRequests: number;
         newRfqs: number;

@@ -25,6 +25,8 @@ import {
     ClipboardList,
     ClipboardCheck,
     UserCheck,
+    ShieldCheck,
+    UsersRound,
     type LucideIcon,
 } from 'lucide-react';
 import { PageProps } from '@/types';
@@ -34,6 +36,7 @@ interface AdminLayoutProps extends PropsWithChildren {
 }
 
 interface NavItem {
+    module: string;
     label: string;
     href: string;
     active: boolean;
@@ -47,7 +50,7 @@ interface NavGroup {
 }
 
 export default function AdminLayout({ children, title }: AdminLayoutProps) {
-    const { auth, badges, flash } = usePage<PageProps>().props;
+    const { auth, badges, flash, permissions } = usePage<PageProps>().props;
     const currentUrl = usePage().url;
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -91,36 +94,45 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
         {
             title: 'প্রতিদিনের কাজ',
             items: [
-                { label: 'ড্যাশবোর্ড', href: route('admin.dashboard'), active: currentUrl === '/' || currentUrl.startsWith('/dashboard'), icon: LayoutDashboard },
-                { label: 'ফ্যাক্টরি', href: route('admin.factories.index'), active: currentUrl.startsWith('/factories'), icon: Building2 },
-                { label: 'ভেন্ডর', href: route('admin.vendors.index'), active: currentUrl.startsWith('/vendors'), icon: Store },
-                { label: 'সাপ্লায়ার', href: route('admin.suppliers.index'), active: currentUrl.startsWith('/suppliers'), icon: PackageCheck },
-                { label: 'ইউজার ও অ্যাকাউন্ট', href: route('admin.users.index'), active: currentUrl.startsWith('/users'), icon: Users },
+                { label: 'ড্যাশবোর্ড', module: 'dash', href: route('admin.dashboard'), active: currentUrl === '/' || currentUrl.startsWith('/dashboard'), icon: LayoutDashboard },
+                { label: 'ফ্যাক্টরি', module: 'tenants', href: route('admin.factories.index'), active: currentUrl.startsWith('/factories'), icon: Building2 },
+                { label: 'ভেন্ডর', module: 'tenants', href: route('admin.vendors.index'), active: currentUrl.startsWith('/vendors'), icon: Store },
+                { label: 'সাপ্লায়ার', module: 'tenants', href: route('admin.suppliers.index'), active: currentUrl.startsWith('/suppliers'), icon: PackageCheck },
+                { label: 'ইউজার ও অ্যাকাউন্ট', module: 'tenants', href: route('admin.users.index'), active: currentUrl.startsWith('/users'), icon: Users },
             ],
         },
         {
             title: 'ব্যবসা',
             items: [
-                { label: 'পার্টনার ও কমিশন', href: route('admin.partners.index'), active: currentUrl.startsWith('/partners'), icon: Handshake },
-                { label: 'বিজ্ঞাপন', href: route('admin.advertisements.index'), active: currentUrl.startsWith('/advertisements'), icon: Megaphone, badge: badges?.pendingAds || 0 },
-                { label: 'চাকরির বোর্ড', href: route('admin.jobs.index'), active: currentUrl.startsWith('/jobs'), icon: UserSearch },
-                { label: 'সাব-কন্ট্রাক্ট পোস্ট', href: route('admin.posts.index'), active: currentUrl.startsWith('/posts'), icon: Briefcase },
-                { label: 'খালি মেশিনের অনুরোধ', href: route('admin.free-machine-requests.index'), active: currentUrl.startsWith('/free-machine-requests'), icon: Radio, badge: badges?.newMachineRequests || 0 },
-                { label: 'সাপ্লায়ার RFQ', href: route('admin.supplier-rfqs.index'), active: currentUrl.startsWith('/supplier-rfqs'), icon: FileSpreadsheet, badge: badges?.newRfqs || 0 },
+                { label: 'পার্টনার ও কমিশন', module: 'partners', href: route('admin.partners.index'), active: currentUrl.startsWith('/partners'), icon: Handshake },
+                { label: 'বিজ্ঞাপন', module: 'market', href: route('admin.advertisements.index'), active: currentUrl.startsWith('/advertisements'), icon: Megaphone, badge: badges?.pendingAds || 0 },
+                { label: 'চাকরির বোর্ড', module: 'market', href: route('admin.jobs.index'), active: currentUrl.startsWith('/jobs'), icon: UserSearch },
+                { label: 'সাব-কন্ট্রাক্ট পোস্ট', module: 'market', href: route('admin.posts.index'), active: currentUrl.startsWith('/posts'), icon: Briefcase },
+                { label: 'খালি মেশিনের অনুরোধ', module: 'market', href: route('admin.free-machine-requests.index'), active: currentUrl.startsWith('/free-machine-requests'), icon: Radio, badge: badges?.newMachineRequests || 0 },
+                { label: 'সাপ্লায়ার RFQ', module: 'market', href: route('admin.supplier-rfqs.index'), active: currentUrl.startsWith('/supplier-rfqs'), icon: FileSpreadsheet, badge: badges?.newRfqs || 0 },
             ],
         },
         {
             title: 'ফ্যাক্টরির ডেটা',
             items: [
-                { label: 'সাবকন্ট্রাক্ট অর্ডার', href: route('admin.orders.index'), active: currentUrl.startsWith('/orders'), icon: ClipboardList },
-                { label: 'ফ্লোর প্রোডাকশন ও QC', href: route('admin.floor-erp.index'), active: currentUrl.startsWith('/floor-erp'), icon: ClipboardCheck, badge: badges?.pendingQc || 0 },
-                { label: 'বিলিং, খরচ ও স্টোর', href: route('admin.bills.index'), active: currentUrl.startsWith('/billing'), icon: Receipt },
-                { label: 'স্টাফ ও হাজিরা', href: route('admin.workforce.index'), active: currentUrl.startsWith('/workforce'), icon: UserCheck },
-                { label: 'অর্ডার থ্রেড', href: route('admin.threads.index'), active: currentUrl.startsWith('/threads'), icon: MessageSquareText, badge: badges?.unreadThreads || 0 },
-                { label: 'ফ্যাক্টরির মেশিন', href: route('admin.factory-machines.index'), active: currentUrl.startsWith('/factory-machines'), icon: Cpu },
+                { label: 'সাবকন্ট্রাক্ট অর্ডার', module: 'erp', href: route('admin.orders.index'), active: currentUrl.startsWith('/orders'), icon: ClipboardList },
+                { label: 'ফ্লোর প্রোডাকশন ও QC', module: 'erp', href: route('admin.floor-erp.index'), active: currentUrl.startsWith('/floor-erp'), icon: ClipboardCheck, badge: badges?.pendingQc || 0 },
+                { label: 'বিলিং, খরচ ও স্টোর', module: 'erp', href: route('admin.bills.index'), active: currentUrl.startsWith('/billing'), icon: Receipt },
+                { label: 'স্টাফ ও হাজিরা', module: 'erp', href: route('admin.workforce.index'), active: currentUrl.startsWith('/workforce'), icon: UserCheck },
+                { label: 'অর্ডার থ্রেড', module: 'erp', href: route('admin.threads.index'), active: currentUrl.startsWith('/threads'), icon: MessageSquareText, badge: badges?.unreadThreads || 0 },
+                { label: 'ফ্যাক্টরির মেশিন', module: 'erp', href: route('admin.factory-machines.index'), active: currentUrl.startsWith('/factory-machines'), icon: Cpu },
             ],
         },
-    ];
+        {
+            title: 'কনফিগারেশন',
+            items: [
+                { module: 'team', label: 'অ্যাডমিন টিম ও অনুমতি', href: route('admin.team.index'), active: currentUrl.startsWith('/team'), icon: UsersRound },
+                { module: 'security', label: 'নিরাপত্তা ও অডিট লগ', href: route('admin.security.index'), active: currentUrl.startsWith('/security'), icon: ShieldCheck },
+            ],
+        },
+    ]
+        .map((group) => ({ ...group, items: group.items.filter((item) => !permissions || permissions[item.module] !== 'none') }))
+        .filter((group) => group.items.length > 0);
 
     const initial = auth.user?.name?.charAt(0).toUpperCase() || 'A';
 
