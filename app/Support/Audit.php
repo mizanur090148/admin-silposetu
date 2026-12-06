@@ -12,13 +12,14 @@ class Audit
     {
         $request ??= request();
 
-        AuditLog::create([
+        // A failure to write the log (for example before its migration has run) must never block the action itself.
+        rescue(fn () => AuditLog::create([
             'user_id' => $user?->id,
             'actor_name' => $user?->name,
             'type' => $type,
             'action' => $action,
             'target' => $target,
             'ip' => $request->ip(),
-        ]);
+        ]));
     }
 }
