@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdvertisementController;
 use App\Http\Controllers\Admin\AnnouncementController;
+use App\Http\Controllers\Admin\ApprovalController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BillingController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -9,12 +10,15 @@ use App\Http\Controllers\Admin\FactoryController;
 use App\Http\Controllers\Admin\FactoryMachineController;
 use App\Http\Controllers\Admin\FloorErpController;
 use App\Http\Controllers\Admin\FreeMachineRequestController;
+use App\Http\Controllers\Admin\GiftController;
 use App\Http\Controllers\Admin\JobListingController;
 use App\Http\Controllers\Admin\MasterDataController;
 use App\Http\Controllers\Admin\MessageThreadController;
 use App\Http\Controllers\Admin\PartnerController;
 use App\Http\Controllers\Admin\PaymentController;
+use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\PostController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SecurityController;
 use App\Http\Controllers\Admin\SubcontractOrderController;
 use App\Http\Controllers\Admin\SupplierController;
@@ -246,6 +250,25 @@ Route::middleware(['auth', 'admin', 'admin.audit'])->group(function (): void {
         Route::get('/master-data', [MasterDataController::class, 'index'])->name('admin.master-data.index');
         Route::post('/master-data', [MasterDataController::class, 'store'])->name('admin.master-data.store');
         Route::delete('/master-data/{id}', [MasterDataController::class, 'destroy'])->whereNumber('id')->name('admin.master-data.destroy');
+    });
+
+    Route::middleware('admin.module:mod')->group(function (): void {
+        Route::get('/approvals', [ApprovalController::class, 'index'])->name('admin.approvals.index');
+        Route::post('/approvals/{type}/{id}', [ApprovalController::class, 'decide'])->whereIn('type', ['ad', 'supplier', 'vendor'])->whereNumber('id')->name('admin.approvals.decide');
+    });
+
+    Route::middleware('admin.module:plans')->group(function (): void {
+        Route::get('/plans', [PlanController::class, 'index'])->name('admin.plans.index');
+        Route::put('/plans', [PlanController::class, 'update'])->name('admin.plans.update');
+    });
+
+    Route::middleware('admin.module:gifts')->group(function (): void {
+        Route::get('/gifts', [GiftController::class, 'index'])->name('admin.gifts.index');
+        Route::put('/gifts/{id}', [GiftController::class, 'update'])->whereNumber('id')->name('admin.gifts.update');
+    });
+
+    Route::middleware('admin.module:reports')->group(function (): void {
+        Route::get('/reports', [ReportController::class, 'index'])->name('admin.reports.index');
     });
 
     Route::middleware('admin.module:system')->group(function (): void {

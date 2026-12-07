@@ -1,6 +1,7 @@
 import React, { FormEvent, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import PageHead from '@/Components/ui/PageHead';
 import TenantTabs, { TenantCounts } from '@/Components/ui/TenantTabs';
 import Pagination from '@/Components/Pagination';
 import { Award, CheckCircle2, PackageSearch, Pencil, Plus, Search, Star, Trash2, X } from 'lucide-react';
@@ -111,6 +112,7 @@ export default function Index({ tenantCounts, suppliers, counts, users, filters 
             <Head title="Suppliers" />
 
             <div className="space-y-6">
+                <PageHead title="ফ্যাক্টরি, ভেন্ডর, সাপ্লায়ার" subtitle='সাপ্লায়াররা ফ্রি। তাদের বিজ্ঞাপন "অনুমোদন" পাতায় যাচাই হয়।' />
                 <TenantTabs active="suppliers" counts={tenantCounts} />
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
                     {[

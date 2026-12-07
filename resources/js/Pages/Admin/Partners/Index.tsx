@@ -1,6 +1,7 @@
 import React, { FormEvent, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import PageHead from '@/Components/ui/PageHead';
 import Pagination from '@/Components/Pagination';
 import { CheckCircle2, Handshake, Pencil, Plus, Search, Trash2, Users, Wallet, X } from 'lucide-react';
 import { PaginatedData, Partner, UserRef } from '@/types';
@@ -147,6 +148,7 @@ export default function Index({
             <Head title="Partners" />
 
             <div className="space-y-6">
+                <PageHead title="পার্টনার ও কমিশন" subtitle="রেফারেল, কমিশন আর পেমেন্ট এক জায়গায়।" />
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                     {[
                         { label: 'Total Partners', val: summary.total_partners, cls: 'text-slate-900 dark:text-white' },
