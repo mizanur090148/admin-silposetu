@@ -41,6 +41,8 @@ const ACTION_LABELS: Record<string, string> = {
     'admin.partners.payout': 'পার্টনার পেমেন্ট',
     'admin.team.store': 'নতুন অ্যাডমিন',
     'admin.team.update': 'অ্যাডমিন বদল',
+    'admin.profile.update': 'নিজের প্রোফাইল বদল',
+    'admin.profile.password': 'নিজের পাসওয়ার্ড বদল',
     'admin.bills.store': 'নতুন বিল',
     'admin.orders.store': 'নতুন অর্ডার',
 };

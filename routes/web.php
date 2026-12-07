@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\PartnerController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\PostController;
+use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SecurityController;
 use App\Http\Controllers\Admin\SubcontractOrderController;
@@ -45,8 +46,12 @@ Route::middleware('guest')->group(function (): void {
 
 Route::get('/admin/login', fn () => redirect()->route('login'))->name('admin.login');
 
-Route::middleware(['auth', 'admin', 'admin.audit'])->group(function (): void {
+Route::middleware(['auth', 'auth.session', 'admin', 'admin.audit'])->group(function (): void {
     Route::post('/logout', [AuthController::class, 'destroy'])->name('admin.logout');
+
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('admin.profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->middleware('throttle:10,1')->name('admin.profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:6,1')->name('admin.profile.password');
 
     Route::get('/storage-link', function (): string {
         Artisan::call('storage:link');

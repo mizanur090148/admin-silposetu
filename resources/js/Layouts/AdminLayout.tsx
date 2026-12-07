@@ -1,4 +1,5 @@
 import React, { useState, useEffect, PropsWithChildren } from 'react';
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { Link, usePage, router } from '@inertiajs/react';
 import {
     LayoutDashboard,
@@ -7,7 +8,7 @@ import {
     Users,
     Briefcase,
     LogOut,
-    Menu,
+    Menu as MenuIcon,
     X,
     CheckCircle2,
     AlertCircle,
@@ -34,6 +35,7 @@ import {
     Settings2,
     ShieldCheck,
     UsersRound,
+    UserRound,
     type LucideIcon,
 } from 'lucide-react';
 import { PageProps } from '@/types';
@@ -92,11 +94,6 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
         }
     }, [flash]);
 
-    const handleLogout = (e: React.FormEvent) => {
-        e.preventDefault();
-        router.post(route('admin.logout'));
-    };
-
     const navGroups: NavGroup[] = [
         {
             title: 'প্রতিদিনের কাজ',
@@ -153,7 +150,15 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
         .map((group) => ({ ...group, items: group.items.filter((item) => !permissions || permissions[item.module] !== 'none') }))
         .filter((group) => group.items.length > 0);
 
-    const initial = auth.user?.name?.charAt(0).toUpperCase() || 'A';
+    // "System Administrator" -> "SA"
+    const initials =
+        (auth.user?.name ?? '')
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((word) => Array.from(word)[0] ?? '')
+            .join('')
+            .toUpperCase() || 'A';
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans">
@@ -163,7 +168,7 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                     aria-label="মেনু খুলুন"
                     className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white lg:hidden"
                 >
-                    <Menu className="h-5 w-5" />
+                    <MenuIcon className="h-5 w-5" />
                 </button>
 
                 <Link href={route('admin.dashboard')} className="flex items-center gap-2.5">
@@ -188,20 +193,38 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                     >
                         {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                     </button>
-                    <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100 py-1 pl-1 pr-3 dark:border-slate-700 dark:bg-slate-800">
-                        <span className="grid h-7 w-7 place-items-center rounded-full bg-brand text-xs font-bold text-white">{initial}</span>
-                        <span className="hidden max-w-[160px] truncate text-sm sm:block">{auth.user?.name}</span>
-                    </div>
-                    <form onSubmit={handleLogout}>
-                        <button
-                            type="submit"
-                            title="লগ আউট"
-                            aria-label="লগ আউট"
-                            className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/40"
+                    <Menu>
+                        <MenuButton
+                            aria-label={`অ্যাকাউন্ট মেনু — ${auth.user?.name ?? ''}`}
+                            title={auth.user?.name}
+                            className="grid h-9 w-9 place-items-center rounded-full bg-brand text-xs font-bold tracking-wide text-white transition-shadow hover:shadow-accent"
                         >
-                            <LogOut className="h-4 w-4" />
-                        </button>
-                    </form>
+                            {initials}
+                        </MenuButton>
+                        <MenuItems
+                            anchor="bottom end"
+                            className="z-50 w-60 rounded-xl border border-slate-200 bg-white p-1.5 text-sm text-slate-900 shadow-card [--anchor-gap:8px] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        >
+                            <div className="border-b border-slate-200 px-2.5 pb-2.5 pt-1.5 dark:border-slate-700">
+                                <p className="truncate font-semibold">{auth.user?.name}</p>
+                                <p className="truncate text-xs text-slate-500">{auth.user?.email || auth.user?.phone}</p>
+                            </div>
+                            <MenuItem>
+                                <Link href={route('admin.profile.edit')} className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 data-[focus]:bg-slate-100 dark:data-[focus]:bg-slate-800">
+                                    <UserRound className="h-4 w-4 text-slate-500" /> প্রোফাইল
+                                </Link>
+                            </MenuItem>
+                            <MenuItem>
+                                <button
+                                    type="button"
+                                    onClick={() => router.post(route('admin.logout'))}
+                                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-rose-600 data-[focus]:bg-rose-50 dark:data-[focus]:bg-rose-950/40"
+                                >
+                                    <LogOut className="h-4 w-4" /> লগআউট
+                                </button>
+                            </MenuItem>
+                        </MenuItems>
+                    </Menu>
                 </div>
             </header>
 
