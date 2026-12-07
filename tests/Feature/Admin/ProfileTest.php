@@ -60,4 +60,21 @@ class ProfileTest extends TestCase
         $this->assertTrue(Hash::check('newsecret123', (string) $admin->fresh()?->password));
         $this->assertAuthenticatedAs($admin);
     }
+
+    public function test_login_is_blocked_after_five_wrong_passwords(): void
+    {
+        $admin = UserFactory::new()->admin()->create(['email' => 'locked@example.com']);
+
+        foreach (range(1, 5) as $attempt) {
+            $this->post(route('admin.login.store'), ['email' => 'locked@example.com', 'password' => 'wrong']);
+        }
+
+        $this->post(route('admin.login.store'), ['email' => 'locked@example.com', 'password' => 'password'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->travel(61)->seconds();
+        $this->post(route('admin.login.store'), ['email' => 'locked@example.com', 'password' => 'password']);
+        $this->assertAuthenticatedAs($admin);
+    }
 }

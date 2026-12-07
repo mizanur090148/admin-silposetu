@@ -70,4 +70,14 @@ class BusinessPagesTest extends TestCase
                 ->where('byPlan.1.monthly_tk', 1500)
                 ->where('byArea.0.area', 'সাভার'));
     }
+
+    public function test_dashboard_income_counts_only_paying_factories(): void
+    {
+        Factory::factory()->create(['plan_code' => 'g', 'billing_cycle' => 'm', 'trial_ends_at' => null]);
+        Factory::factory()->create(['plan_code' => 'p', 'billing_cycle' => 'm', 'trial_ends_at' => now()->addDays(10)]);
+        Factory::factory()->create(['plan_code' => 'e', 'billing_cycle' => 'm', 'trial_ends_at' => now()->subDay()]);
+
+        $this->get(route('admin.dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->where('stats.estimated_mrr_tk', 1500));
+    }
 }

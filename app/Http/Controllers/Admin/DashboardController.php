@@ -52,8 +52,11 @@ class DashboardController extends Controller
         $planDistribution = ['s' => 0, 'g' => 0, 'p' => 0, 'e' => 0, 'other' => 0];
 
         foreach ($factoriesWithMachineCounts as $f) {
-            $estimatedMrr += PlanCatalog::monthlyRevenueFor($f);
             $health = PlanCatalog::factoryHealth($f, (int) $f->factory_machines_count);
+            // Factories on trial, or whose trial lapsed, are not paying yet.
+            if ($health['trial_state'] === 'active_paid') {
+                $estimatedMrr += PlanCatalog::monthlyRevenueFor($f);
+            }
             $trialStates[$health['trial_state']]++;
             if ($health['trial_state'] === 'expiring') {
                 $expiringTrials++;

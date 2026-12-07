@@ -183,7 +183,7 @@ export default function Show({ factory, erpOverview }: Props) {
         return { tone: 'ok', label: 'চালু' };
     })();
     const monthly =
-        erpOverview.plan_meta.monthly_tk > 0
+        !factory.trial_ends_at && erpOverview.plan_meta.monthly_tk > 0
             ? factory.billing_cycle === 'y'
                 ? erpOverview.plan_meta.annual_tk / 12
                 : erpOverview.plan_meta.monthly_tk
